@@ -38,7 +38,7 @@ export function CheckoutStep5Success({ bookingResults }: Step5SuccessProps) {
 
                 <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
                     <Button asChild className="h-11 px-6 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-xl text-xs">
-                        <Link href="/app/dashboard">
+                        <Link href="/app">
                             Go to Dashboard <ArrowRight size={14} className="ml-1.5" />
                         </Link>
                     </Button>

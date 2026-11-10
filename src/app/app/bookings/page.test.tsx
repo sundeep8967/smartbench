@@ -73,6 +73,33 @@ describe('BookingsPage', () => {
         expect(screen.getByText('Confirmed')).toBeInTheDocument();
     });
 
+    it('should display street address and city, state, zip on separate lines under project column', () => {
+        const mockBookings = [
+            {
+                id: 'bkg-addr-1234',
+                worker_id: 'w-1',
+                worker: { full_name: 'Piotr Wegier' },
+                project: {
+                    name: 'Wegier Kitchen',
+                    address: '17450 Gerdine Path, Lakeville, MN 55044'
+                },
+                start_date: '2026-11-09',
+                end_date: '2026-11-10',
+                total_amount: 64000,
+                status: 'Pending',
+                is_worker: true,
+            }
+        ];
+
+        (useSWR as any).mockReturnValue({ data: mockBookings, isLoading: false });
+
+        render(<BookingsPage />);
+
+        expect(screen.getByText('Wegier Kitchen')).toBeInTheDocument();
+        expect(screen.getByText('17450 Gerdine Path')).toBeInTheDocument();
+        expect(screen.getByText('Lakeville, MN 55044')).toBeInTheDocument();
+    });
+
     it('should display "Review & Accept" when user is dispatched worker and not yet signed', () => {
         const mockBookings = [
             {
