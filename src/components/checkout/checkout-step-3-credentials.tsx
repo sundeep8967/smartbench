@@ -191,7 +191,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate (PDF)</span>
+                                                                        <span>View Certificate</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
@@ -243,7 +243,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate (PDF)</span>
+                                                                        <span>View Certificate</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
@@ -292,7 +292,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate (PDF)</span>
+                                                                        <span>View Certificate</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
@@ -340,7 +340,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate (PDF)</span>
+                                                                        <span>View Certificate</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
@@ -388,7 +388,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate (PDF)</span>
+                                                                        <span>View Certificate</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
