@@ -16,11 +16,18 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
         const comp = item.lender_company || item.company || {};
         const compId = comp.id || item.lender_company_id || "default_lender";
         if (!companiesMap.has(compId)) {
+            // Build full address string if available
+            const cityStateZip = [comp.city, comp.state].filter(Boolean).join(", ") + (comp.zip_code || comp.zip ? ` ${comp.zip_code || comp.zip}` : "");
+            const formattedAddress = [comp.address, cityStateZip.trim()].filter(Boolean).join(", ") ||
+                [comp.address, comp.city, comp.state, comp.zip_code || comp.zip].filter(Boolean).join(", ") ||
+                comp.address ||
+                "Address on file";
+
             companiesMap.set(compId, {
                 id: compId,
                 name: comp.name || "Lending Contractor",
                 logo_url: comp.logo_url || null,
-                address: [comp.address, comp.city, comp.state, comp.zip_code].filter(Boolean).join(", ") || comp.address || "Address on file",
+                address: formattedAddress,
                 trial_policy: comp.trial_policy || item.trial_policy || "None",
                 total_bookings: comp.total_bookings || 14,
                 total_shifts: comp.total_shifts || 86,
@@ -44,9 +51,6 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
         <div className="space-y-6">
             <div>
                 <h2 className="text-xl font-bold text-gray-900">Lending Company</h2>
-                <p className="text-sm text-gray-500 mt-1">
-                    Review the host company providing the skilled labor for your project.
-                </p>
             </div>
 
             <div className="space-y-6">
