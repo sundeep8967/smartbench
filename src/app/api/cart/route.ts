@@ -159,10 +159,10 @@ export async function GET(request: NextRequest) {
             workerRolesMap.set(role.worker_id, arr);
         });
 
-        // Fetch lender company settings (business hours, timezone) via admin client (RLS prevents borrower from reading lender company_members)
+        // Fetch lender company settings (business hours, timezone, address, etc.) via admin client (RLS prevents borrower from reading lender company_members)
         const { data: lenderMembers } = await adminSupabase
             .from('company_members')
-            .select('user_id, company_id, companies:companies!company_members_company_id_fkey(id, name, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, trial_policy)')
+            .select('user_id, company_id, companies:companies!company_members_company_id_fkey(id, name, logo_url, address, city, state, zip_code, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end, trial_policy)')
             .in('user_id', employeeIds)
             .eq('status', 'Active');
 
