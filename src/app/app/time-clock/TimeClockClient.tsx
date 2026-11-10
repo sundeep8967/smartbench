@@ -378,7 +378,7 @@ export default function TimeClockClient({
     const [endShiftReasonCode, setEndShiftReasonCode] = useState<string>("convenience_leaving_early");
 
     // Helper renderer for "Today's Shift" card
-    const renderTodayShiftCard = (title: string, showSupBadge: boolean) => {
+    const renderTodayShiftCard = (title: string, showSupBadge: boolean, customDateStr?: string) => {
         if (!activeBooking) return null;
         const bProject = (activeBooking.project || {}) as any;
         const bCompany = ((activeBooking as any).borrower_company || {}) as any;
@@ -402,7 +402,7 @@ export default function TimeClockClient({
                 year: "numeric"
             });
         };
-        const shiftDateFormatted = formatShiftDate(activeBooking.start_date);
+        const shiftDateFormatted = formatShiftDate(customDateStr || activeBooking.start_date);
 
         const startFormatted = formatTime12(activeBooking.shift_start_time) || "07:00 AM";
         const endFormatted = formatTime12(activeBooking.shift_end_time) || "03:30 PM";
@@ -888,98 +888,97 @@ export default function TimeClockClient({
         return todayTimeEntry || null;
     }, [todayTimeEntry, optimisticActiveShift, completedShiftFallback, recentShifts, justClockedOut]);
 
-    // State B: Worker has a scheduled shift today, but shift start is > 1 hour away.
-    // In this state, timesheet is hidden and the Time Clock countdown / notice is shown.
-    const isShiftMoreThanOneHourAway = useMemo(() => {
-        // If worker is already clocked in or has completed a shift today, not State B
-        if (optimisticActiveShift || isShiftCompletedToday) return false;
-        if (!activeBooking) return false;
-
-        // 1. Prioritize shift_start_time (local wall clock time at worker's location)
-        // Avoids server-side UTC ISO serialization mismatches where 11:00 PM local becomes tomorrow UTC.
-        if (activeBooking.shift_start_time) {
-            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
-            if (startMins !== null) {
-                const now = new Date(currentTimeMs);
-                // Anchor to today
-                const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
-
-                // Handle overnight / early morning shift crossing midnight:
-                // If it's late evening (e.g. 11:00 PM) and shift starts early morning (e.g. 00:30 AM),
-                // schedStart today was in the past, but the intended shift is tomorrow morning (+1 day).
-                if (now.getHours() >= 20 && Math.floor(startMins / 60) <= 4) {
-                    schedStart.setDate(schedStart.getDate() + 1);
-                }
-
-                const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
-
-                // If now is already past shift start or within 1 hour before start, it is unlocked (return false)
-                if (currentTimeMs >= oneHourBeforeStart) {
-                    return false;
-                }
-
-                return true;
-            }
+    // ─── Shift Timing & Access Window Evaluation (States B, C, & Clock In Access) ───
+    const shiftTiming = useMemo(() => {
+        if (optimisticActiveShift || isShiftCompletedToday || !activeBooking) {
+            return {
+                isShiftMoreThanOneHourAway: false,
+                isShiftWithinOneHour: false,
+                isShiftExpired: false,
+                nextShiftDateStr: activeBooking?.start_date || "",
+            };
         }
-
-        // 2. Fall back to access_window.open if shift_start_time is unavailable
-        if (activeBooking.access_window?.open) {
-            return currentTimeMs < new Date(activeBooking.access_window.open).getTime();
-        }
-
-        return false;
-    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
-
-    // Shift has already ended without worker clocking in
-    const isShiftExpired = useMemo(() => {
-        if (optimisticActiveShift || isShiftCompletedToday) return false;
-        if (!activeBooking?.shift_end_time) return false;
-
-        const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
-        if (endMins === null) return false;
 
         const now = new Date(currentTimeMs);
-        let schedEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(endMins / 60), endMins % 60, 0);
+        const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+        const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
 
-        // If shift crosses midnight (start time > end time):
-        if (activeBooking.shift_start_time) {
-            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
-            if (startMins !== null && startMins > endMins) {
-                // Overnight shift ending tomorrow morning:
-                // SchedEnd must be advanced to tomorrow if we haven't reached the following morning yet.
-                // Specifically: if current time is on the starting day (before midnight) or before schedEnd on following day.
-                if (now.getHours() * 60 + now.getMinutes() >= startMins - 60 || now.getHours() < Math.floor(endMins / 60) + 2) {
-                    schedEnd.setDate(schedEnd.getDate() + 1);
+        // Fall back to access_window if shift_start_time is not set
+        if (startMins === null) {
+            if (activeBooking.access_window?.open) {
+                const isMore = currentTimeMs < new Date(activeBooking.access_window.open).getTime();
+                return {
+                    isShiftMoreThanOneHourAway: isMore,
+                    isShiftWithinOneHour: false,
+                    isShiftExpired: false,
+                    nextShiftDateStr: activeBooking.start_date || "",
+                };
+            }
+            return {
+                isShiftMoreThanOneHourAway: false,
+                isShiftWithinOneHour: false,
+                isShiftExpired: false,
+                nextShiftDateStr: activeBooking.start_date || "",
+            };
+        }
+
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const todayDateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const bookingStartDateStr = activeBooking.start_date || todayDateStr;
+        const bookingEndDateStr = activeBooking.end_date || bookingStartDateStr;
+
+        let schedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        // If the booking begins on a future date, anchor to the booking start date
+        if (todayDateStr < bookingStartDateStr) {
+            const [sy, sm, sd] = bookingStartDateStr.split("-").map(Number);
+            schedDate = new Date(sy, sm - 1, sd);
+        }
+
+        let schedStart = new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+        let schedEnd = endMins !== null
+            ? new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(endMins / 60), endMins % 60, 0)
+            : new Date(schedStart.getTime() + 8 * 60 * 60 * 1000);
+
+        // Overnight shift crossing midnight
+        if (endMins !== null && endMins <= startMins) {
+            schedEnd.setDate(schedEnd.getDate() + 1);
+        }
+
+        // For multi-day bookings where today's shift has already ended,
+        // advance next shift to tomorrow if within the booking date range
+        if (todayDateStr >= bookingStartDateStr && todayDateStr <= bookingEndDateStr) {
+            if (currentTimeMs > schedEnd.getTime()) {
+                if (todayDateStr < bookingEndDateStr) {
+                    schedDate.setDate(schedDate.getDate() + 1);
+                    schedStart = new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
+                    schedEnd = endMins !== null
+                        ? new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(endMins / 60), endMins % 60, 0)
+                        : new Date(schedStart.getTime() + 8 * 60 * 60 * 1000);
+                    if (endMins !== null && endMins <= startMins) {
+                        schedEnd.setDate(schedEnd.getDate() + 1);
+                    }
                 }
             }
         }
 
-        return currentTimeMs > schedEnd.getTime();
+        const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
+        const isShiftMoreThanOneHourAway = currentTimeMs < oneHourBeforeStart;
+        const isShiftWithinOneHour = currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStart.getTime();
+        const isShiftExpired = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && currentTimeMs > schedEnd.getTime();
+        const nextShiftDateStr = `${schedDate.getFullYear()}-${pad(schedDate.getMonth() + 1)}-${pad(schedDate.getDate())}`;
+
+        return {
+            isShiftMoreThanOneHourAway,
+            isShiftWithinOneHour,
+            isShiftExpired,
+            nextShiftDateStr,
+        };
     }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
 
-    // State C: Arrival window (< 1 hour before scheduled shift start time)
-    const isShiftWithinOneHour = useMemo(() => {
-        if (optimisticActiveShift || isShiftCompletedToday) return false;
-        if (!activeBooking) return false;
-        if (isShiftMoreThanOneHourAway) return false;
-        if (isShiftExpired) return false;
-
-        // Shift is today and within 1 hour prior to scheduled shift start
-        if (activeBooking.shift_start_time) {
-            const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
-            if (startMins !== null) {
-                const now = new Date(currentTimeMs);
-                const schedStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
-                if (now.getHours() >= 20 && Math.floor(startMins / 60) <= 4) {
-                    schedStart.setDate(schedStart.getDate() + 1);
-                }
-                const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
-                // If within the 1-hour window prior to shift start
-                return currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStart.getTime();
-            }
-        }
-        return false;
-    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, isShiftMoreThanOneHourAway, isShiftExpired, currentTimeMs]);
+    const isShiftMoreThanOneHourAway = shiftTiming.isShiftMoreThanOneHourAway;
+    const isShiftWithinOneHour = shiftTiming.isShiftWithinOneHour;
+    const isShiftExpired = shiftTiming.isShiftExpired;
 
     const clockInTime = optimisticActiveShift?.clock_in;
 
@@ -1434,7 +1433,11 @@ export default function TimeClockClient({
                     </Card>
 
                     {/* Bottom Card: Shift Details */}
-                    {renderTodayShiftCard(isShiftWithinOneHour ? "Today's Shift" : "Next Scheduled Shift", isShiftWithinOneHour)}
+                    {renderTodayShiftCard(
+                        isShiftWithinOneHour ? "Today's Shift" : "Next Scheduled Shift",
+                        isShiftWithinOneHour,
+                        shiftTiming.nextShiftDateStr
+                    )}
 
                     {/* Sick Report Modal Dialog — Legal.md §7 */}
                     <Dialog open={isSickModalOpen} onOpenChange={setIsSickModalOpen}>
