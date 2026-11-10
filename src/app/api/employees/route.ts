@@ -210,7 +210,7 @@ export async function GET(request: NextRequest) {
 
         if (isDeployed) {
             deploymentStatus = 'Hired';
-        } else if (isListed) {
+        } else if (isListed && effectiveUserState === 'Listed') {
             deploymentStatus = 'Listed';
         } else if (effectiveUserState === 'Pending_Review') {
             deploymentStatus = 'Pending Approval';
