@@ -54,3 +54,4 @@ supabase/.temp/
 
 # Graphify
 graphify-out/cache/
+.env*
