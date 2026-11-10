@@ -224,7 +224,7 @@ export default function NotificationsPage() {
                                 <p className="text-text-secondary mb-6 max-w-xs text-sm">
                                     When you receive notifications about bookings, messages, shift reminders, or timesheet approvals, they'll show up here.
                                 </p>
-                                <Link href="/app/dashboard">
+                                <Link href="/app">
                                     <Button variant="outline" className="gap-2">
                                         Go to Dashboard
                                         <ChevronRight size={15} />

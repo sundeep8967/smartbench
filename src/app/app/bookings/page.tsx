@@ -120,6 +120,45 @@ function formatBookingTotal(amount: any): string {
     return `$${(num / 100).toFixed(2)}`;
 }
 
+/**
+ * Splits an address into [streetAddress, cityStateZip].
+ * Handles cases where:
+ * 1. project object has structured city, state, zip fields (or address already contains them).
+ * 2. address is a comma-separated string like "17450 Gerdine Path, Lakeville, MN 55044".
+ * 3. address is partially formatted or single-line.
+ */
+function splitProjectAddress(project?: { address?: string | null; city?: string | null; state?: string | null; zip?: string | null } | null): { street: string; cityStateZip: string } {
+    if (!project) return { street: "", cityStateZip: "" };
+
+    const rawAddress = (project.address || "").trim();
+    const city = (project.city || "").trim();
+    const state = (project.state || "").trim();
+    const zip = (project.zip || "").trim();
+
+    // If city or state/zip are explicitly present in the project record
+    const cityStateZipFromParts = [
+        city && state ? `${city}, ${state}${zip ? ` ${zip}` : ""}` : (city || state ? `${city || state}${zip ? ` ${zip}` : ""}` : zip)
+    ].filter(Boolean)[0] || "";
+
+    if (cityStateZipFromParts && rawAddress && !rawAddress.toLowerCase().includes(city.toLowerCase())) {
+        return { street: rawAddress, cityStateZip: cityStateZipFromParts };
+    }
+
+    if (!rawAddress) {
+        return { street: "", cityStateZip: cityStateZipFromParts };
+    }
+
+    // Parse comma-separated address string: e.g. "17450 Gerdine Path, Lakeville, MN 55044" or "17450 Gerdine Path, Lakeville, MN, 55044"
+    const segments = rawAddress.split(",").map((s) => s.trim()).filter(Boolean);
+    if (segments.length <= 1) {
+        return { street: rawAddress, cityStateZip: cityStateZipFromParts };
+    }
+
+    const street = segments[0];
+    const cityStateZip = segments.slice(1).join(", ");
+    return { street, cityStateZip };
+}
+
 // Cancel Confirmation Dialog
 function CancelDialog({
     booking,
@@ -1333,7 +1372,18 @@ export default function BookingsPage() {
                             <div className="space-y-3 text-sm">
                                 <div className="flex items-start text-text-secondary">
                                     <MapPin className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
-                                    <span className="truncate">{booking.project?.address || booking.project?.name || "Project Site"}</span>
+                                    {(() => {
+                                        const { street, cityStateZip } = splitProjectAddress(booking.project);
+                                        if (!street && !cityStateZip) {
+                                            return <span className="truncate">{booking.project?.name || "Project Site"}</span>;
+                                        }
+                                        return (
+                                            <div className="min-w-0">
+                                                {street && <p className="truncate">{street}</p>}
+                                                {cityStateZip && <p className="text-xs text-text-tertiary truncate">{cityStateZip}</p>}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                                 <div className="flex items-start text-text-secondary">
                                     <Calendar className="h-4 w-4 mr-2 mt-0.5 flex-shrink-0" />
@@ -1536,8 +1586,16 @@ export default function BookingsPage() {
                                             </button>
                                         </td>
                                         <td className="px-dynamic py-3">
-                                            <p className="font-medium text-gray-900">{booking.project?.name || "Marketplace Booking"}</p>
-                                            <p className="text-xs text-text-tertiary truncate max-w-[200px]">{booking.project?.address || ""}</p>
+                                            {(() => {
+                                                const { street, cityStateZip } = splitProjectAddress(booking.project);
+                                                return (
+                                                    <div className="leading-tight">
+                                                        <p className="font-medium text-gray-900 truncate max-w-[190px]">{booking.project?.name || "Marketplace Booking"}</p>
+                                                        {street && <p className="text-xs text-text-secondary truncate max-w-[190px]">{street}</p>}
+                                                        {cityStateZip && <p className="text-xs text-text-tertiary truncate max-w-[190px]">{cityStateZip}</p>}
+                                                    </div>
+                                                );
+                                            })()}
                                         </td>
                                         <td className="px-dynamic py-3">
                                             <span className="font-medium text-gray-900">

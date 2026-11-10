@@ -90,9 +90,9 @@ export async function GET(request: NextRequest) {
         // pu.updated_at is updated live via client heartbeats while actively using the app.
         // effectiveLastSeen prioritizes live activity (updated_at) over static last_sign_in_at.
         let effectiveLastSeen: string | null = null;
-        if (updatedMs > 0) {
+        if (updatedMs > 0 && pu?.updated_at) {
             effectiveLastSeen = pu.updated_at;
-        } else if (signInMs > 0) {
+        } else if (signInMs > 0 && u.last_sign_in_at) {
             effectiveLastSeen = u.last_sign_in_at;
         }
 
