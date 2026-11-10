@@ -214,7 +214,7 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Worker does not belong to your company" }, { status: 403 });
         }
 
-        // Update worker availability to inactive
+        // Update worker availability to inactive (unlisted from marketplace)
         const { error: availabilityError } = await supabase
             .from('worker_availability')
             .update({ is_active: false })
@@ -226,19 +226,7 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
         }
 
-        // Remove worker from the company (set status to Inactive)
-        const { error: memberError } = await supabase
-            .from('company_members')
-            .update({ status: 'Inactive' })
-            .eq('user_id', workerId)
-            .eq('company_id', companyMember.company_id);
-
-        if (memberError) {
-            console.error("Error setting worker inactive:", memberError);
-            return NextResponse.json({ error: "Failed to remove worker from company" }, { status: 500 });
-        }
-
-        // Revert user state back to Profile_Complete
+        // Revert user state back to Profile_Complete (worker remains active in company)
         const { error: userStateError } = await supabase
             .from('users')
             .update({ user_state: 'Profile_Complete' })

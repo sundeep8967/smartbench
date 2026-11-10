@@ -83,7 +83,7 @@ export async function GET(
     let deploymentStatus = 'Onboarding';
     if (isCurrentlyDeployed) {
         deploymentStatus = 'Hired';
-    } else if (availability?.is_active) {
+    } else if (availability?.is_active && resolvedUserState === 'Listed') {
         deploymentStatus = 'Listed';
     } else if (resolvedUserState === 'Pending_Review') {
         deploymentStatus = 'Pending Approval';
