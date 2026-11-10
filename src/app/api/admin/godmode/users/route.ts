@@ -86,9 +86,14 @@ export async function GET(request: NextRequest) {
         const signInMs = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0;
         const updatedMs = pu?.updated_at ? new Date(pu.updated_at).getTime() : 0;
 
+        // Note: u.last_sign_in_at reflects auth session creation and is NEVER cleared on logout by Supabase.
+        // pu.updated_at is updated live via client heartbeats while actively using the app.
+        // effectiveLastSeen prioritizes live activity (updated_at) over static last_sign_in_at.
         let effectiveLastSeen: string | null = null;
-        if (signInMs > 0 || updatedMs > 0) {
-            effectiveLastSeen = signInMs >= updatedMs ? u.last_sign_in_at : pu.updated_at;
+        if (updatedMs > 0) {
+            effectiveLastSeen = pu.updated_at;
+        } else if (signInMs > 0) {
+            effectiveLastSeen = u.last_sign_in_at;
         }
 
         return {
