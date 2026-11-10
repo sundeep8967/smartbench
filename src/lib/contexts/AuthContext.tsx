@@ -222,6 +222,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 localStorage.removeItem("godmode_original_admin_id");
                 localStorage.removeItem("godmode_original_admin_email");
             }
+            // Explicitly notify server to clear active presence immediately
+            try {
+                await fetch("/api/account/logout", { method: "POST" });
+            } catch (_) {}
             await supabase.auth.signOut();
             router.push("/login");
         } catch (error) {

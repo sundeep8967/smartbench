@@ -314,9 +314,9 @@ export default function GodModePage() {
                                                 {initials}
                                             </div>
                                         )}
-                                        {/* Online indicator: active within last 5 minutes (300,000 ms) */}
+                                        {/* Online indicator: active within last 5 minutes (300,000 ms) based on live presence */}
                                         {(() => {
-                                            const activeTimestamp = u.last_seen_at || u.last_sign_in_at;
+                                            const activeTimestamp = u.last_seen_at;
                                             const isRecentlyActive = isSelf || (activeTimestamp && Date.now() - new Date(activeTimestamp).getTime() < 300000);
                                             return isRecentlyActive ? (
                                                 <span
@@ -353,7 +353,7 @@ export default function GodModePage() {
                                                 Active now
                                             </span>
                                         ) : (() => {
-                                            const activeTimestamp = u.last_seen_at || u.last_sign_in_at;
+                                            const activeTimestamp = u.last_seen_at;
                                             const isOnline = activeTimestamp && Date.now() - new Date(activeTimestamp).getTime() < 300000;
                                             return isOnline ? (
                                                 <span className="text-emerald-600 font-semibold flex items-center gap-1">
@@ -363,7 +363,7 @@ export default function GodModePage() {
                                             ) : (
                                                 <>
                                                     <Clock size={12} />
-                                                    <span>{formatRelative(activeTimestamp)}</span>
+                                                    <span>{formatRelative(activeTimestamp || u.last_sign_in_at)}</span>
                                                 </>
                                             );
                                         })()}
