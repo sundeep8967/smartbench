@@ -14,9 +14,6 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
         <div className="space-y-6">
             <div>
                 <h2 className="text-xl font-bold text-gray-900">Worker Intro</h2>
-                <p className="text-sm text-gray-500 mt-1">
-                    Review assigned worker profiles, verified trade experience, and contractor ratings.
-                </p>
             </div>
 
             <div className="space-y-6">
@@ -27,9 +24,10 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                     const avatarUrl = workerUser.avatar_url || item.worker_avatar || null;
                     const initial = workerName.charAt(0).toUpperCase();
 
-                    const roleTitle = item.role_title || item.trade || workerProfile.primary_trade || "Tradesperson";
-                    const location = [workerProfile.city, workerProfile.state, workerProfile.zip_code].filter(Boolean).join(", ")
-                        || workerProfile.address || "Lakeville, Minnesota, 55044";
+                    const lenderName = item.lender_company?.name || item.company?.name || "";
+                    const roleTitle = item.role_title || item.employee_roles?.[0]?.role_name || item.trade || workerProfile.primary_trade || "Tradesperson";
+                    const yearsExp = item.employee_roles?.[0]?.years_of_experience ?? workerProfile.years_of_experience;
+                    const expString = yearsExp !== undefined && yearsExp !== null && yearsExp !== "" ? `${yearsExp} Yrs Exp` : null;
 
                     const totalBookings = workerProfile.total_bookings ?? (workerProfile.total_shifts ? Math.max(1, Math.round(workerProfile.total_shifts / 5)) : 12);
                     const totalShifts = workerProfile.total_shifts ?? 48;
@@ -45,7 +43,7 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                             key={item.id || index}
                             className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-6"
                         >
-                            {/* Top Header: Worker Avatar + Full Name & Role + Location + Rating (Image 2) */}
+                            {/* Top Header: Worker Avatar + Full Name & Role + Rating */}
                             <div className="flex items-start justify-between gap-4">
                                 <div className="flex items-center gap-4">
                                     {avatarUrl ? (
@@ -60,23 +58,21 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                                         </div>
                                     )}
                                     <div className="space-y-1">
-                                        <div className="flex items-center gap-2">
-                                            <h3 className="text-xl font-bold text-gray-900">
-                                                {workerName}
-                                            </h3>
-                                        </div>
-                                        <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                                            <Briefcase size={13} className="shrink-0" />
-                                            <span>{roleTitle}</span>
+                                        <h3 className="text-base font-extrabold text-gray-900 tracking-wide uppercase">
+                                            {workerName}
+                                        </h3>
+                                        <p className="text-xs text-gray-600 font-medium">
+                                            {roleTitle}{expString ? ` | ${expString}` : ""}
                                         </p>
-                                        <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                                            <MapPin size={13} className="text-gray-400 shrink-0" />
-                                            <span>{location}</span>
-                                        </p>
+                                        {lenderName && (
+                                            <p className="text-xs text-gray-400 font-medium">
+                                                {lenderName}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
 
-                                {/* Rating Pill / Stars (Matches Image 2 exactly) */}
+                                {/* Rating Pill / Stars */}
                                 <div className="flex items-center gap-2 text-right shrink-0">
                                     <span className="text-2xl font-black text-gray-900">{rating}</span>
                                     <div className="flex items-center text-amber-400">

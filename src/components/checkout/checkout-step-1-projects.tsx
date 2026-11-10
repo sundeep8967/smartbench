@@ -69,6 +69,10 @@ export function CheckoutStep1Projects({
                     const displayName = parts.map(toTitle).join(' ').trim() || rawName;
                     const photoUrl = item.employee_profile?.photo_url || item.employee_user?.avatar_url || null;
 
+                    const lenderName = item.lender_company?.name || item.company?.name || "";
+                    const yearsExp = item.employee_roles?.[0]?.years_of_experience ?? item.employee_profile?.years_of_experience;
+                    const expString = yearsExp !== undefined && yearsExp !== null && yearsExp !== "" ? `${yearsExp} Yrs Exp` : null;
+
                     const initials = (
                         (parts[0]?.[0] || 'W') + (parts.length > 1 ? parts[parts.length - 1][0] : '')
                     ).toUpperCase().slice(0, 2);
@@ -100,21 +104,28 @@ export function CheckoutStep1Projects({
                         >
                             {/* Worker Header & Avatar */}
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-11 w-11 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs ring-1 ring-slate-200/80 shadow-xs overflow-hidden shrink-0 relative flex items-center justify-center">
+                                <div className="flex items-center gap-4">
+                                    <div className="h-16 w-16 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs border border-gray-200 shadow-2xs overflow-hidden shrink-0 relative flex items-center justify-center">
                                         {photoUrl ? (
                                             <img src={photoUrl} alt={displayName} className="w-full h-full object-cover" />
                                         ) : (
-                                            <div className={`h-full w-full ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xs`}>
+                                            <div className={`h-full w-full ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xl`}>
                                                 {initials}
                                             </div>
                                         )}
                                     </div>
-                                    <div>
-                                        <h3 className="font-extrabold text-sm text-gray-900">
+                                    <div className="space-y-1">
+                                        <h3 className="text-base font-extrabold text-gray-900 tracking-wide uppercase">
                                             {displayName}
                                         </h3>
-                                        <p className="text-xs text-gray-500 font-medium">{trade}</p>
+                                        <p className="text-xs text-gray-600 font-medium">
+                                            {trade}{expString ? ` | ${expString}` : ""}
+                                        </p>
+                                        {lenderName && (
+                                            <p className="text-xs text-gray-400 font-medium">
+                                                {lenderName}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 {onEditSchedule ? (
