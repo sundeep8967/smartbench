@@ -81,6 +81,32 @@ export async function GET(request: NextRequest) {
         rateMap.set(`${r.worker_id}:${r.company_id}`, Number(r.hourly_rate));
     });
 
+    // 4. Verify worker availability records & calendar dates
+    const { data: workerAvailabilityList } = await (adminDb as any)
+        .from('worker_availability')
+        .select('worker_id, available_dates, is_active')
+        .in('worker_id', workerIds);
+
+    const availMap = new Map<string, { available_dates?: string[]; is_active?: boolean }>();
+    (workerAvailabilityList || []).forEach((a: any) => {
+        availMap.set(a.worker_id, a);
+    });
+
+    // 5. Fetch lender company timezones to compute "today" per lender
+    const allLenderCompanyIds = Array.from(new Set(Array.from(workerCompanyIdMap.values())));
+    const { data: lenderCompaniesData } = allLenderCompanyIds.length > 0
+        ? await adminDb.from('companies').select('id, timezone').in('id', allLenderCompanyIds)
+        : { data: [] };
+    const lenderTzMap = new Map<string, string>();
+    (lenderCompaniesData || []).forEach((c: any) => lenderTzMap.set(c.id, c.timezone || "America/Chicago"));
+
+    // 6. Check existing overlapping bookings for workers
+    const { data: activeBookings } = await adminDb
+        .from('bookings')
+        .select('id, worker_id, start_date, end_date, status')
+        .in('worker_id', workerIds)
+        .in('status', ['Confirmed', 'Active', 'Pending']);
+
     const invalidItems: Array<{
         id: string;
         worker_id: string;
@@ -262,6 +288,72 @@ export async function GET(request: NextRequest) {
                 reason: `Worker does not have an active lending rate configured.`,
             });
             errors.push(`${workerName} does not have an active lending rate set by their administrator.`);
+            continue;
+        }
+
+        // Cart Abandonment Checks:
+        // A. Prevent booking dates in the past
+        const tz = (lenderCId ? lenderTzMap.get(lenderCId) : null) || "America/Chicago";
+        const todayStrInLenderTz = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+        const checkDates: string[] = Array.isArray((item as any).selected_dates) && (item as any).selected_dates.length > 0
+            ? (item as any).selected_dates
+            : [item.start_date ? String(item.start_date).slice(0, 10) : ''];
+
+        const pastDate = checkDates.find((d: string) => d && d < todayStrInLenderTz);
+        if (pastDate) {
+            invalidItems.push({
+                id: item.id,
+                worker_id: item.worker_id,
+                worker_name: workerName,
+                reason: `Selected date ${pastDate} is in the past.`,
+            });
+            errors.push(`${workerName}: Selected date ${pastDate} has already passed. Please update your booking dates.`);
+            continue;
+        }
+
+        // B. Real-time Calendar Availability: Verify worker hasn't been unlisted or had dates removed
+        const avail = availMap.get(item.worker_id);
+        if (avail && avail.is_active === false) {
+            invalidItems.push({
+                id: item.id,
+                worker_id: item.worker_id,
+                worker_name: workerName,
+                reason: `Worker availability is no longer active.`,
+            });
+            errors.push(`${workerName} is no longer available on the marketplace.`);
+            continue;
+        }
+
+        if (avail && Array.isArray(avail.available_dates) && avail.available_dates.length > 0) {
+            const unavailableDate = checkDates.find((d: string) => d && !avail.available_dates!.includes(d));
+            if (unavailableDate) {
+                invalidItems.push({
+                    id: item.id,
+                    worker_id: item.worker_id,
+                    worker_name: workerName,
+                    reason: `Worker is no longer marked available on ${unavailableDate}.`,
+                });
+                errors.push(`${workerName} is no longer available on ${unavailableDate}.`);
+                continue;
+            }
+        }
+
+        // C. Double-Booking / Overlap Conflict Check
+        const itemStart = String(item.start_date);
+        const itemEnd = String(item.end_date || item.start_date);
+        const hasConflict = (activeBookings || []).some((b: any) =>
+            b.worker_id === item.worker_id &&
+            b.start_date < itemEnd &&
+            b.end_date > itemStart
+        );
+        if (hasConflict) {
+            invalidItems.push({
+                id: item.id,
+                worker_id: item.worker_id,
+                worker_name: workerName,
+                reason: `Worker was booked by another company for these dates.`,
+            });
+            errors.push(`${workerName} has already been booked by another party for these dates.`);
             continue;
         }
     }

@@ -61,8 +61,8 @@ describe('/api/bookings/checkout', () => {
                                     id: 'cart_item_1',
                                     worker_id: 'worker_1',
                                     hourly_rate: 50,
-                                    start_date: '2026-09-01',
-                                    end_date: '2026-09-05',
+                                    start_date: '2029-09-01',
+                                    end_date: '2029-09-05',
                                 }],
                                 error: null,
                             }),
@@ -95,7 +95,12 @@ describe('/api/bookings/checkout', () => {
                         select: vi.fn().mockReturnValue({
                             in: vi.fn().mockReturnValue({
                                 eq: vi.fn().mockResolvedValue({
-                                    data: [{ worker_id: 'worker_1', company_id: 'comp_lender_1' }],
+                                    data: [{
+                                        worker_id: 'worker_1',
+                                        company_id: 'comp_lender_1',
+                                        available_dates: ['2029-09-01', '2029-09-02', '2029-09-03', '2029-09-04', '2029-09-05'],
+                                        is_active: true,
+                                    }],
                                     error: null,
                                 }),
                             }),
@@ -199,6 +204,17 @@ describe('/api/bookings/checkout', () => {
                 }
                 if (table === 'bookings') {
                     return {
+                        select: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockReturnValue({
+                                in: vi.fn().mockReturnValue({
+                                    lt: vi.fn().mockReturnValue({
+                                        gt: vi.fn().mockReturnValue({
+                                            limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+                                        }),
+                                    }),
+                                }),
+                            }),
+                        }),
                         insert: vi.fn().mockReturnValue({
                             select: vi.fn().mockResolvedValue({
                                 data: [{
@@ -206,8 +222,8 @@ describe('/api/bookings/checkout', () => {
                                     lender_company_id: 'comp_lender_1',
                                     worker_id: 'worker_1',
                                     sla_type: 'STANDARD_PLANNED',
-                                    sla_deadline_at: '2026-09-01T10:00:00Z',
-                                    start_date: '2026-09-01',
+                                    sla_deadline_at: '2029-09-01T10:00:00Z',
+                                    start_date: '2029-09-01',
                                 }],
                                 error: null,
                             }),
@@ -308,6 +324,28 @@ describe('/api/bookings/checkout', () => {
 
     it('blocks checkout with 400 when same-day booking start time is earlier than earliest allowable arrival', async () => {
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+
+        const originalFrom = mockAdmin.from;
+        mockAdmin.from = vi.fn((table: string) => {
+            if (table === 'worker_availability') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        in: vi.fn().mockReturnValue({
+                            eq: vi.fn().mockResolvedValue({
+                                data: [{
+                                    worker_id: 'worker_1',
+                                    company_id: 'comp_lender_1',
+                                    available_dates: [todayStr],
+                                    is_active: true,
+                                }],
+                                error: null,
+                            }),
+                        }),
+                    }),
+                };
+            }
+            return originalFrom(table);
+        });
 
         mockClient.from = vi.fn((table: string) => {
             if (table === 'company_members') {
@@ -434,5 +472,87 @@ describe('/api/bookings/checkout', () => {
 
         expect(res.status).toBe(400);
         expect(json.error).toContain('exceeds the worker\'s maximum travel radius');
+    });
+
+    it('blocks checkout with 400 when an abandoned cart item contains dates in the past', async () => {
+        const originalClientFrom = mockClient.from;
+        mockClient.from = vi.fn((table: string) => {
+            if (table === 'cart_items') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockResolvedValue({
+                            data: [{
+                                id: 'cart_item_past',
+                                worker_id: 'worker_1',
+                                hourly_rate: 50,
+                                start_date: '2020-01-01',
+                                end_date: '2020-01-02',
+                                selected_dates: ['2020-01-01', '2020-01-02'],
+                            }],
+                            error: null,
+                        }),
+                    }),
+                };
+            }
+            return originalClientFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.error).toContain('is in the past');
+    });
+
+    it('blocks checkout with 400 when worker is already booked by another company (conflict check)', async () => {
+        const originalAdminFrom = mockAdmin.from;
+        mockAdmin.from = vi.fn((table: string) => {
+            if (table === 'bookings') {
+                return {
+                    select: vi.fn().mockReturnValue({
+                        eq: vi.fn().mockReturnValue({
+                            in: vi.fn().mockReturnValue({
+                                lt: vi.fn().mockReturnValue({
+                                    gt: vi.fn().mockReturnValue({
+                                        limit: vi.fn().mockResolvedValue({
+                                            data: [{
+                                                id: 'existing_bkg_1',
+                                                start_date: '2029-09-01T00:00:00Z',
+                                                end_date: '2029-09-05T00:00:00Z',
+                                                status: 'Confirmed',
+                                            }],
+                                            error: null,
+                                        }),
+                                    }),
+                                }),
+                            }),
+                        }),
+                    }),
+                };
+            }
+            return originalAdminFrom(table);
+        });
+
+        const req = new NextRequest('http://localhost/api/bookings/checkout', {
+            method: 'POST',
+            body: JSON.stringify({
+                paymentMethodId: 'pm_card_visa',
+                bookingType: 'Short-Term',
+            }),
+        });
+
+        const res = await POST(req);
+        const json = await res.json();
+
+        expect(res.status).toBe(400);
+        expect(json.error).toContain('Worker was already reserved by another party');
     });
 });
