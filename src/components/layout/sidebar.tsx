@@ -192,17 +192,39 @@ export function Sidebar() {
     }, []);
 
     useEffect(() => {
+        let isCancelled = false;
+
         async function fetchUnread() {
             try {
                 const res = await fetch("/api/messages");
+                if (!res.ok) return;
                 const data = await res.json();
-                setUnreadMessages(data.total_unread || 0);
+                if (!isCancelled) setUnreadMessages(data.total_unread || 0);
             } catch {}
         }
         fetchUnread();
-        const interval = setInterval(fetchUnread, 30000); // poll every 30s
-        return () => clearInterval(interval);
-    }, []);
+
+        // Listen for direct window events from chat tabs
+        window.addEventListener('messagesUpdated', fetchUnread);
+
+        // Supabase Realtime channel for instant message updates (0 Vercel polling)
+        const channel = supabase
+            .channel('sidebar-messages-changes')
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'messages' },
+                () => {
+                    if (!isCancelled) fetchUnread();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            isCancelled = true;
+            window.removeEventListener('messagesUpdated', fetchUnread);
+            supabase.removeChannel(channel);
+        };
+    }, [supabase]);
 
     useEffect(() => {
         let cancelled = false;
@@ -217,15 +239,26 @@ export function Sidebar() {
             if (!cancelled) setUnreadNotifications(count || 0);
         }
         fetchNotifCount();
-        const interval = setInterval(fetchNotifCount, 30000);
 
         const handleNotificationsRead = () => setUnreadNotifications(0);
         window.addEventListener('notificationsRead', handleNotificationsRead);
 
+        // Supabase Realtime channel for notifications (0 Vercel polling)
+        const channel = supabase
+            .channel('sidebar-notifications-changes')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'notifications' },
+                () => {
+                    if (!cancelled) fetchNotifCount();
+                }
+            )
+            .subscribe();
+
         return () => { 
             cancelled = true; 
-            clearInterval(interval); 
             window.removeEventListener('notificationsRead', handleNotificationsRead);
+            supabase.removeChannel(channel);
         };
     }, [supabase]);
 
@@ -264,15 +297,26 @@ export function Sidebar() {
         }
 
         fetchPendingBookings();
-        const interval = setInterval(fetchPendingBookings, 30000);
         window.addEventListener('bookingsUpdated', fetchPendingBookings);
+
+        // Supabase Realtime channel for bookings updates (0 Vercel polling)
+        const channel = supabase
+            .channel('sidebar-bookings-changes')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'bookings' },
+                () => {
+                    if (!isCancelled) fetchPendingBookings();
+                }
+            )
+            .subscribe();
 
         return () => {
             isCancelled = true;
-            clearInterval(interval);
             window.removeEventListener('bookingsUpdated', fetchPendingBookings);
+            supabase.removeChannel(channel);
         };
-    }, []);
+    }, [supabase]);
 
     // Timesheet badge count for supervisors / managers / admins (Needs My Approval)
     useEffect(() => {
@@ -295,20 +339,31 @@ export function Sidebar() {
                     setPendingTimesheetsCount(count);
                 }
             } catch {
-                // Ignore network error on background polling
+                // Ignore network error
             }
         }
 
         fetchPendingTimesheets();
-        const interval = setInterval(fetchPendingTimesheets, 30000);
         window.addEventListener('timesheetsUpdated', fetchPendingTimesheets);
+
+        // Supabase Realtime channel for time_entries changes (0 Vercel polling)
+        const channel = supabase
+            .channel('sidebar-timesheets-changes')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'time_entries' },
+                () => {
+                    if (!isCancelled) fetchPendingTimesheets();
+                }
+            )
+            .subscribe();
 
         return () => {
             isCancelled = true;
-            clearInterval(interval);
             window.removeEventListener('timesheetsUpdated', fetchPendingTimesheets);
+            supabase.removeChannel(channel);
         };
-    }, [isWorker, isAdmin, isManager, isSupervisor, isSuperAdmin]);
+    }, [isWorker, isAdmin, isManager, isSupervisor, isSuperAdmin, supabase]);
 
     const effectiveName = displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || 'User';
     const userInitials = (displayName || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || 'U')
