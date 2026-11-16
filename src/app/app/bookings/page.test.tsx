@@ -172,4 +172,33 @@ describe('BookingsPage', () => {
         expect(screen.getAllByText(/SLA Expired/i).length).toBeGreaterThanOrEqual(1);
         expect(screen.queryByRole('button', { name: /Review & Accept/i })).not.toBeInTheDocument();
     });
+
+    it('should not display the red X reject button in the table actions next to Review & Accept', () => {
+        const mockBookings = [
+            {
+                id: 'bkg-lender-1234',
+                worker_id: 'test-user',
+                worker: { full_name: 'Jon Wegier' },
+                project: { name: 'Peter Construction', address: '17450 Gerdine Path' },
+                start_date: '2026-11-13',
+                end_date: '2026-11-13',
+                total_amount: 40000,
+                status: 'Confirmed',
+                is_lender: false,
+                is_worker: true,
+                worker_signed: false,
+            }
+        ];
+
+        (useSWR as any).mockReturnValue({ data: mockBookings, isLoading: false });
+
+        render(<BookingsPage />);
+
+        // The Review & Accept button should be rendered
+        expect(screen.getAllByRole('button', { name: /Review & Accept/i }).length).toBeGreaterThanOrEqual(1);
+        // The reject button / title should NOT be present in the table
+        expect(screen.queryByTitle(/Reject Booking/i)).not.toBeInTheDocument();
+        expect(screen.queryByTitle(/Decline Dispatch Assignment/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Reject/i })).not.toBeInTheDocument();
+    });
 });

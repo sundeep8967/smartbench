@@ -1452,22 +1452,13 @@ export default function BookingsPage() {
                                             ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                 // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                 !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <button
-                                                            onClick={() => setApproveTarget(booking)}
-                                                            className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
-                                                            title="Review & Accept Worker Dispatch Assignment"
-                                                        >
-                                                            <Check size={13} /> Review &amp; Accept
-                                                        </button>
-                                                        <button
-                                                            onClick={() => setRejectTarget(booking)}
-                                                            className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
-                                                            title="Decline Dispatch Assignment"
-                                                        >
-                                                            <X size={16} />
-                                                        </button>
-                                                    </div>
+                                                    <button
+                                                        onClick={() => setApproveTarget(booking)}
+                                                        className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
+                                                        title="Review & Accept Worker Dispatch Assignment"
+                                                    >
+                                                        <Check size={13} /> Review &amp; Accept
+                                                    </button>
                                                 ) : null
                                             ) : null}
                                         </div>
@@ -1512,21 +1503,13 @@ export default function BookingsPage() {
                                                 <X size={12} /> SLA Expired
                                             </span>
                                         ) : (
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => setApproveTarget(booking)}
-                                                    className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
-                                                    title="Review & Accept Booking"
-                                                >
-                                                    <span>Review &amp; Accept</span>
-                                                </button>
-                                                <button
-                                                    onClick={() => setRejectTarget(booking)}
-                                                    className="text-xs text-red-600 hover:text-red-800 font-medium px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 transition-colors"
-                                                >
-                                                    Reject
-                                                </button>
-                                            </div>
+                                            <button
+                                                onClick={() => setApproveTarget(booking)}
+                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 transition-colors"
+                                                title="Review & Accept Booking"
+                                            >
+                                                <span>Review &amp; Accept</span>
+                                            </button>
                                         )
                                     )}
 
@@ -1715,22 +1698,13 @@ export default function BookingsPage() {
                                                 ) : (['pending', 'confirmed'].includes(booking.status?.toLowerCase()) && booking.status?.toLowerCase() !== 'cancelled') ? (
                                                     // When user is both Lender Admin/Manager and Worker and booking is Pending, suppress duplicate blue button so only the single review button appears
                                                     !(booking.is_lender && booking.status?.toLowerCase() === "pending" && (isAdmin || isManager)) ? (
-                                                        <div className="inline-flex items-center gap-1.5">
-                                                            <button
-                                                                onClick={() => setApproveTarget(booking)}
-                                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
-                                                                title="Review & Accept Worker Dispatch Assignment"
-                                                            >
-                                                                <Check size={13} /> Review &amp; Accept
-                                                            </button>
-                                                            <button
-                                                                onClick={() => setRejectTarget(booking)}
-                                                                className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
-                                                                title="Decline Dispatch Assignment"
-                                                            >
-                                                                <X size={16} />
-                                                            </button>
-                                                        </div>
+                                                        <button
+                                                            onClick={() => setApproveTarget(booking)}
+                                                            className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
+                                                            title="Review & Accept Worker Dispatch Assignment"
+                                                        >
+                                                            <Check size={13} /> Review &amp; Accept
+                                                        </button>
                                                     ) : null
                                                 ) : (
                                                     <span className="text-xs text-text-tertiary">—</span>
@@ -1766,22 +1740,13 @@ export default function BookingsPage() {
                                                                 <X size={12} /> SLA Expired
                                                             </span>
                                                         ) : (
-                                                            <div className="inline-flex items-center gap-1.5">
-                                                                <button
-                                                                    onClick={() => setApproveTarget(booking)}
-                                                                    className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
-                                                                    title="Review & Accept Booking"
-                                                                >
-                                                                    Review &amp; Accept
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => setRejectTarget(booking)}
-                                                                    className="text-red-600 hover:text-red-800 transition-colors p-1.5 rounded-full hover:bg-red-50"
-                                                                    title="Reject Booking"
-                                                                >
-                                                                    <X size={16} />
-                                                                </button>
-                                                            </div>
+                                                            <button
+                                                                onClick={() => setApproveTarget(booking)}
+                                                                className="text-xs text-white bg-primary hover:bg-primary/90 font-semibold px-4 py-1.5 rounded-full shadow-xs inline-flex items-center gap-1.5 transition-colors"
+                                                                title="Review & Accept Booking"
+                                                            >
+                                                                Review &amp; Accept
+                                                            </button>
                                                         )
                                                     )}
 
