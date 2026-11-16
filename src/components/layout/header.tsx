@@ -114,6 +114,8 @@ export function Header() {
   const [isProfileComplete, setIsProfileComplete] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
+  const [isEmployeeProfileComplete, setIsEmployeeProfileComplete] = useState(true);
+  const [employeeMissingFields, setEmployeeMissingFields] = useState<string[]>([]);
   const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
   const [isRejectingEmployee, setIsRejectingEmployee] = useState(false);
   // Ref so event listener closures can read current approval state without going stale
@@ -197,7 +199,11 @@ export function Header() {
     setIsEmployeeProfileSaving(false);
     setIsProfileSaving(false);
     setIsSubmittingApproval(false);
-    setIsPendingEmployeeApproval(false);
+    if (!pathname.startsWith("/app/employee/")) {
+      setIsPendingEmployeeApproval(false);
+      setIsEmployeeProfileComplete(true);
+      setEmployeeMissingFields([]);
+    }
     setIsApprovingEmployee(false);
     setIsRejectingEmployee(false);
   }, [pathname, settingsTab]);
@@ -222,6 +228,12 @@ export function Header() {
   useEffect(() => {
     const handlePendingApproval = (e: any) => {
       setIsPendingEmployeeApproval(Boolean(e.detail?.isPending));
+      if (e.detail?.isComplete !== undefined) {
+        setIsEmployeeProfileComplete(Boolean(e.detail.isComplete));
+      }
+      if (e.detail?.missingFields !== undefined) {
+        setEmployeeMissingFields(Array.isArray(e.detail.missingFields) ? e.detail.missingFields : []);
+      }
       // Reset spinners AND refs when approval status changes (e.g. after approve/reject)
       if (!e.detail?.isPending) {
         isApprovingEmployeeRef.current = false;
@@ -370,8 +382,13 @@ export function Header() {
                 </Button>
                 <Button
                   size="sm"
-                  disabled={isApprovingEmployee || isRejectingEmployee}
-                  className="flex items-center h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm cursor-pointer"
+                  disabled={isApprovingEmployee || isRejectingEmployee || !isEmployeeProfileComplete}
+                  title={!isEmployeeProfileComplete && employeeMissingFields.length > 0 ? `Cannot approve: Worker is missing required fields (${employeeMissingFields.join(', ')})` : undefined}
+                  className={`flex items-center h-9 px-4 font-bold shadow-sm ${
+                    !isEmployeeProfileComplete
+                      ? "bg-emerald-600/50 text-white/80 cursor-not-allowed hover:bg-emerald-600/50"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                  }`}
                   onClick={() => {
                     if (typeof window !== 'undefined') {
                       // Set ref SYNCHRONOUSLY before dispatch so the save-status guard

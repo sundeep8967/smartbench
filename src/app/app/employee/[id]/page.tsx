@@ -113,13 +113,67 @@ export default function EmployeeProfileUnifiedPage() {
     useEffect(() => {
         if (!employee) return;
         const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
-        window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: pending, employeeId: userId } }));
+
+        // Calculate completeness according to required profile rules
+        const hasName = Boolean(employee.name?.trim() && employee.name !== "Unknown");
+        const hasPhone = Boolean(employee.phone?.trim());
+        const hasAddress = Boolean(employee.home_zip_code?.trim() || employee.home_city?.trim());
+        const hasPrimaryRole = Boolean(employee.primary_role?.trade_id && employee.primary_role?.role_id) || Boolean(employee.trade);
+        const hasEnglishProficiency = Array.isArray(employee.languages)
+            ? employee.languages.some((l: any) => l.name === 'English' && l.proficiency)
+            : false;
+
+        const workerSkills = (employee.skills && typeof employee.skills === 'object' && !Array.isArray(employee.skills))
+            ? employee.skills
+            : {};
+        const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+        const certsCount = Array.isArray(employee.certifications) ? employee.certifications.length : 0;
+        const hasCredentialsRequirement = !holdsRecommended || certsCount > 0;
+
+        const travelRadius = employee.travel_radius_miles ?? employee.max_travel_distance_miles;
+        const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+        const hasShiftTimes = Boolean(employee.earliest_start_time && employee.latest_end_time);
+        const hasTools = Boolean(employee.tools_equipment?.trim());
+        const hasAboutMe = Boolean(
+            (employee.about_me && typeof employee.about_me === 'string' && employee.about_me.trim()) ||
+            (employee.skills?.about_me && typeof employee.skills.about_me === 'string' && employee.skills.about_me.trim())
+        );
+
+        const missingFields: string[] = [];
+        if (!hasPrimaryRole) missingFields.push("Primary Trade & Role");
+        if (!hasName) missingFields.push("Full Name");
+        if (!hasPhone) missingFields.push("Phone Number");
+        if (!hasAddress) missingFields.push("Home Address / Zip");
+        if (!hasEnglishProficiency) missingFields.push("English Proficiency");
+        if (!hasCredentialsRequirement) missingFields.push("Credentials (or toggle No)");
+        if (!hasTravelRadius) missingFields.push("Travel Radius");
+        if (!hasShiftTimes) missingFields.push("Shift Start & End Times");
+        if (!hasTools) missingFields.push("Tools & Equipment");
+        if (!hasAboutMe) missingFields.push("About Me");
+
+        const isComplete = missingFields.length === 0;
+
+        window.dispatchEvent(new CustomEvent("employeePendingApproval", {
+            detail: {
+                isPending: pending,
+                employeeId: userId,
+                isComplete,
+                missingFields,
+            }
+        }));
     }, [employee, userId]);
 
     // Cleanup on unmount — hide approval buttons in header
     useEffect(() => {
         return () => {
-            window.dispatchEvent(new CustomEvent("employeePendingApproval", { detail: { isPending: false, employeeId: null } }));
+            window.dispatchEvent(new CustomEvent("employeePendingApproval", {
+                detail: {
+                    isPending: false,
+                    employeeId: null,
+                    isComplete: true,
+                    missingFields: [],
+                }
+            }));
         };
     }, []);
 
@@ -247,18 +301,23 @@ export default function EmployeeProfileUnifiedPage() {
             router.push("/app/employees");
         };
 
+        const handleHeaderReject = () => {
+            // Open the reject feedback modal instead of directly triggering rejection
+            setRejectDialogOpen(true);
+        };
+
         window.addEventListener("triggerEmployeeProfileSave", handleSave);
         window.addEventListener("triggerEmployeeProfileCancel", handleCancel);
 
         // Header approval action events — use latest handleApprove via direct ref
         window.addEventListener("triggerEmployeeApprove", handleApprove);
-        window.addEventListener("triggerEmployeeReject", handleReject);
+        window.addEventListener("triggerEmployeeReject", handleHeaderReject);
 
         return () => {
             window.removeEventListener("triggerEmployeeProfileSave", handleSave);
             window.removeEventListener("triggerEmployeeProfileCancel", handleCancel);
             window.removeEventListener("triggerEmployeeApprove", handleApprove);
-            window.removeEventListener("triggerEmployeeReject", handleReject);
+            window.removeEventListener("triggerEmployeeReject", handleHeaderReject);
         };
     }, [activeFormId, activeTab, router, handleApprove, handleReject]);
 
@@ -333,7 +392,16 @@ export default function EmployeeProfileUnifiedPage() {
             )}
 
             {/* Reject Profile Feedback Modal */}
-            <Dialog open={rejectDialogOpen} onOpenChange={setRejectDialogOpen}>
+            <Dialog
+                open={rejectDialogOpen}
+                onOpenChange={(open) => {
+                    setRejectDialogOpen(open);
+                    if (!open && typeof window !== "undefined") {
+                        // Dispatch action done to reset any pending reject button spinners in header
+                        window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+                    }
+                }}
+            >
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-gray-900 flex items-center gap-2 text-red-600">
@@ -356,7 +424,12 @@ export default function EmployeeProfileUnifiedPage() {
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setRejectDialogOpen(false)}
+                            onClick={() => {
+                                setRejectDialogOpen(false);
+                                if (typeof window !== "undefined") {
+                                    window.dispatchEvent(new CustomEvent("employeeApprovalActionDone"));
+                                }
+                            }}
                             disabled={isRejecting}
                         >
                             Cancel
