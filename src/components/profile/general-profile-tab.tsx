@@ -136,7 +136,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
     const [englishProficiency, setEnglishProficiency] = useState(savedData.englishProficiency);
     const [additionalLanguages, setAdditionalLanguages] = useState<Language[]>(savedData.additionalLanguages);
     const [selectedLang, setSelectedLang] = useState("");
-    const [selectedProficiency, setSelectedProficiency] = useState("Fluent / Professional");
+    const [selectedProficiency, setSelectedProficiency] = useState("");
 
     // Address query state
     const initialResolvedQuery = savedData.formattedAddress || (
@@ -290,14 +290,14 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
 
     // Add additional language
     const handleAddLanguage = () => {
-        if (!selectedLang) return;
+        if (!selectedLang || !selectedProficiency) return;
         if (additionalLanguages.some(l => l.name === selectedLang)) {
             toast({ title: "Language already added", variant: "destructive" });
             return;
         }
         setAdditionalLanguages([...additionalLanguages, { name: selectedLang, proficiency: selectedProficiency }]);
         setSelectedLang("");
-        setSelectedProficiency("Fluent");
+        setSelectedProficiency("");
     };
 
     // Remove additional language
@@ -655,16 +655,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                             </SelectContent>
 
                         </Select>
-                        {/* Show description of the currently selected level below the trigger */}
-                        {englishConfirmed ? (
-                            <p className="text-[11px] text-text-secondary">
-                                {PROFICIENCIES.find(p => p.value === englishProficiency)?.description}
-                            </p>
-                        ) : (
-                            <p className="text-[11px] text-amber-700 font-medium">
-                                Select your English proficiency to unlock additional languages.
-                            </p>
-                        )}
                     </div>
 
 
@@ -711,7 +701,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                                 <Label className="text-xs font-semibold text-gray-700">Proficiency</Label>
                                 <Select value={selectedProficiency} onValueChange={setSelectedProficiency} disabled={!englishConfirmed}>
                                     <SelectTrigger className="w-full bg-white h-10">
-                                        <SelectValue placeholder="Proficiency" />
+                                        <SelectValue placeholder="Select Proficiency" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {PROFICIENCIES.filter(p => p.value !== "None").map(prof => (

@@ -772,20 +772,25 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                     </span>
                                 </div>
                                 <div className={`space-y-1.5 ${showAdvancedNotice ? "opacity-40 pointer-events-none" : ""}`}>
-                                    <input
-                                        id="same_day_notice"
-                                        type="range"
-                                        min="30"
-                                        max="120"
-                                        step="15"
-                                        disabled={showAdvancedNotice}
-                                        value={Math.min(Math.max(Math.round(sameDayNoticeHours * 60), 30), 120)}
-                                        onChange={e => {
-                                            const mins = Number(e.target.value);
-                                            setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
-                                        }}
-                                        className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary disabled:cursor-not-allowed"
-                                    />
+                                    <div className="relative py-2">
+                                        <SliderPrimitive.Root
+                                            min={30}
+                                            max={120}
+                                            step={5}
+                                            disabled={showAdvancedNotice}
+                                            value={[Math.min(Math.max(Math.round(sameDayNoticeHours * 60), 30), 120)]}
+                                            onValueChange={(vals) => {
+                                                const mins = vals[0];
+                                                setSameDayNoticeHours(Math.round((mins / 60) * 1000) / 1000);
+                                            }}
+                                            className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer disabled:cursor-not-allowed"
+                                        >
+                                            <SliderPrimitive.Track className="relative h-2.5 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                                <SliderPrimitive.Range className="absolute h-full rounded-full transition-all bg-primary" />
+                                            </SliderPrimitive.Track>
+                                            <SliderPrimitive.Thumb className="block h-5 w-5 rounded-full border-2 bg-white shadow-md ring-offset-white transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 border-primary ring-1 ring-primary/30" />
+                                        </SliderPrimitive.Root>
+                                    </div>
                                     <div className="flex justify-between text-[10px] font-semibold text-gray-400 px-0.5">
                                         <span>30m</span>
                                         <span>45m</span>
