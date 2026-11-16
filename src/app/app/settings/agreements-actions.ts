@@ -224,9 +224,25 @@ export async function acceptSameDaySlaAction(data: {
 
     // Apply opt-in flag in database
     if (data.role === 'WORKER') {
-        const { error: workerUpdateErr } = await adminSupabase
+        const { data: existingWp } = await adminSupabase
             .from("worker_profiles")
-            .upsert({ user_id: targetWorkerUserId, same_day_opt_in: true, updated_at: timestamp }, { onConflict: 'user_id' });
+            .select("id")
+            .eq("user_id", targetWorkerUserId)
+            .maybeSingle();
+
+        let workerUpdateErr;
+        if (existingWp) {
+            const res = await adminSupabase
+                .from("worker_profiles")
+                .update({ same_day_opt_in: true, updated_at: timestamp })
+                .eq("user_id", targetWorkerUserId);
+            workerUpdateErr = res.error;
+        } else {
+            const res = await adminSupabase
+                .from("worker_profiles")
+                .insert({ user_id: targetWorkerUserId, same_day_opt_in: true, updated_at: timestamp });
+            workerUpdateErr = res.error;
+        }
 
         if (workerUpdateErr) {
             console.error("Failed to set worker same_day_opt_in:", workerUpdateErr);
@@ -455,9 +471,25 @@ export async function acceptLongTermSlaAction(data: {
 
     // Apply opt-in flag and recall notice in database
     if (data.role === 'WORKER') {
-        const { error: workerUpdateErr } = await adminSupabase
+        const { data: existingWp } = await adminSupabase
             .from("worker_profiles")
-            .upsert({ user_id: targetWorkerUserId, long_term_eligible: true, updated_at: timestamp }, { onConflict: 'user_id' });
+            .select("id")
+            .eq("user_id", targetWorkerUserId)
+            .maybeSingle();
+
+        let workerUpdateErr;
+        if (existingWp) {
+            const res = await adminSupabase
+                .from("worker_profiles")
+                .update({ long_term_eligible: true, updated_at: timestamp })
+                .eq("user_id", targetWorkerUserId);
+            workerUpdateErr = res.error;
+        } else {
+            const res = await adminSupabase
+                .from("worker_profiles")
+                .insert({ user_id: targetWorkerUserId, long_term_eligible: true, updated_at: timestamp });
+            workerUpdateErr = res.error;
+        }
 
         if (workerUpdateErr) {
             console.error("Failed to set worker long_term_eligible:", workerUpdateErr);
