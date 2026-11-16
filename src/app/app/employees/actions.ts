@@ -301,6 +301,17 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
 
         const adminSupabase = await createAdminClient();
 
+        // Negative Scenario Guard: Block purge if user has active or in-progress shifts
+        const { data: activeShifts } = await adminSupabase
+            .from('bookings')
+            .select('id, status')
+            .eq('worker_id', targetUserId)
+            .in('status', ['Confirmed', 'confirmed', 'In_Progress', 'in_progress', 'Active', 'active']);
+
+        if (activeShifts && activeShifts.length > 0) {
+            throw new Error("Cannot purge user with active or in-progress bookings. Please complete or cancel the shift first.");
+        }
+
         // 1. Fetch user's roles in worker_roles to clean up worker_role_specialties first
         const { data: workerRoles } = await adminSupabase
             .from('worker_roles')
@@ -324,7 +335,53 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
 
         const userEmail = userRecord?.email;
 
-        // 3. Purge all related relational rows
+        // 3. Cascade-delete any bookings where targetUserId is worker, cancelled_by, or primary_site_contact
+        const { data: userBookings } = await adminSupabase
+            .from('bookings')
+            .select('id, stripe_payment_intent_id, status')
+            .or(`worker_id.eq.${targetUserId},cancelled_by.eq.${targetUserId},primary_site_contact_id.eq.${targetUserId}`);
+        const userBookingIds = (userBookings || []).map(b => b.id);
+
+        if (userBookingIds.length > 0) {
+            // Cancel pending holds on Stripe if secret key is configured
+            if (process.env.STRIPE_SECRET_KEY) {
+                try {
+                    const { stripe } = await import("@/lib/stripe");
+                    for (const pb of userBookings || []) {
+                        if (pb.stripe_payment_intent_id && ['Pending', 'pending'].includes(pb.status)) {
+                            await stripe.paymentIntents.cancel(pb.stripe_payment_intent_id).catch(() => {});
+                        }
+                    }
+                } catch (stripeErr) {
+                    console.warn("[hardPurgeEmployeeAccountAction] Stripe cancellation error:", stripeErr);
+                }
+            }
+
+            // Clean up time_entries and dispute_messages
+            const { data: timeEntries } = await adminSupabase
+                .from('time_entries')
+                .select('id')
+                .in('booking_id', userBookingIds);
+            const teIds = (timeEntries || []).map(t => t.id);
+            if (teIds.length > 0) {
+                await adminSupabase.from('dispute_messages').delete().in('time_entry_id', teIds);
+                await adminSupabase.from('time_entries').delete().in('id', teIds);
+            }
+
+            // Clean up other child tables referencing bookings
+            await Promise.all([
+                adminSupabase.from('user_agreements').delete().in('booking_id', userBookingIds),
+                adminSupabase.from('incident_reports').delete().in('booking_id', userBookingIds),
+                (adminSupabase as any).from('account_health_ledger').delete().in('booking_id', userBookingIds),
+                adminSupabase.from('overtime_requests').delete().in('booking_id', userBookingIds),
+                (adminSupabase as any).from('booking_shifts').delete().in('booking_id', userBookingIds)
+            ]);
+
+            // Delete bookings
+            await adminSupabase.from('bookings').delete().in('id', userBookingIds);
+        }
+
+        // 4. Purge all related relational rows
         await Promise.all([
             adminSupabase.from('company_members').delete().eq('user_id', targetUserId),
             adminSupabase.from('worker_roles').delete().eq('worker_id', targetUserId),
@@ -339,18 +396,23 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
             adminSupabase.from('favorites').delete().eq('worker_id', targetUserId),
             adminSupabase.from('cart_items').delete().eq('worker_id', targetUserId),
             adminSupabase.from('notifications').delete().eq('user_id', targetUserId),
+            adminSupabase.from('incident_reports').delete().eq('reported_by', targetUserId),
+            adminSupabase.from('overtime_requests').delete().eq('worker_id', targetUserId),
+            adminSupabase.from('overtime_requests').delete().eq('requested_by', targetUserId),
+            adminSupabase.from('direct_messages').delete().eq('sender_user_id', targetUserId),
+            adminSupabase.from('direct_messages').delete().eq('worker_id', targetUserId),
             ...(userEmail ? [
                 adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
             ] : [])
         ]);
 
-        // 4. Delete from public.users table
+        // 5. Delete from public.users table
         await adminSupabase
             .from('users')
             .delete()
             .eq('id', targetUserId);
 
-        // 5. Delete permanently from Supabase Auth (auth.users)
+        // 6. Delete permanently from Supabase Auth (auth.users)
         const { error: authError } = await adminSupabase.auth.admin.deleteUser(targetUserId);
         if (authError) {
             console.error("Error deleting from auth.users:", authError);
