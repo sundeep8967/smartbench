@@ -321,6 +321,19 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Cannot purge your own superadmin account." }, { status: 400 });
         }
 
+        // Negative Scenario Guard: Block purge if user has active or in-progress shifts
+        const { data: activeShifts } = await supabaseServer
+            .from('bookings')
+            .select('id, status')
+            .eq('worker_id', userId)
+            .in('status', ['Confirmed', 'confirmed', 'In_Progress', 'in_progress', 'Active', 'active']);
+
+        if (activeShifts && activeShifts.length > 0) {
+            return NextResponse.json({
+                error: "Cannot purge user with active or in-progress bookings. Please complete or cancel the shift first."
+            }, { status: 400 });
+        }
+
         // 1. Fetch user roles in worker_roles to clean up specialties first
         const { data: workerRoles } = await supabaseServer
             .from('worker_roles')
@@ -365,14 +378,67 @@ export async function DELETE(request: NextRequest) {
             }
         }
 
+        // Helper to cascade delete bookings and all child tables
+        const cascadeDeleteBookings = async (targetBookingIds: string[]) => {
+            if (!targetBookingIds || targetBookingIds.length === 0) return;
+
+            // Optional Stripe cancellation for pending holds
+            if (process.env.STRIPE_SECRET_KEY) {
+                try {
+                    const { stripe } = await import("@/lib/stripe");
+                    const { data: pBookings } = await supabaseServer
+                        .from('bookings')
+                        .select('stripe_payment_intent_id, status')
+                        .in('id', targetBookingIds);
+
+                    for (const pb of (pBookings || [])) {
+                        if (pb.stripe_payment_intent_id && ['Pending', 'pending'].includes(pb.status)) {
+                            await stripe.paymentIntents.cancel(pb.stripe_payment_intent_id).catch(() => {});
+                        }
+                    }
+                } catch (stripeErr) {
+                    console.warn("[DELETE /api/admin/users] Stripe release error (non-fatal):", stripeErr);
+                }
+            }
+
+            // 1. Time entries & disputes
+            const { data: timeEntries } = await supabaseServer
+                .from('time_entries')
+                .select('id')
+                .in('booking_id', targetBookingIds);
+            const teIds = (timeEntries || []).map(t => t.id);
+            if (teIds.length > 0) {
+                await supabaseServer.from('dispute_messages').delete().in('time_entry_id', teIds);
+                await supabaseServer.from('time_entries').delete().in('id', teIds);
+            }
+
+            // 2. Booking child dependencies
+            await Promise.all([
+                supabaseServer.from('user_agreements').delete().in('booking_id', targetBookingIds),
+                supabaseServer.from('incident_reports').delete().in('booking_id', targetBookingIds),
+                supabaseServer.from('account_health_ledger').delete().in('booking_id', targetBookingIds),
+                supabaseServer.from('overtime_requests').delete().in('booking_id', targetBookingIds),
+                supabaseServer.from('booking_shifts').delete().in('booking_id', targetBookingIds)
+            ]);
+
+            // 3. Delete the bookings themselves
+            await supabaseServer.from('bookings').delete().in('id', targetBookingIds);
+        };
+
         // 4. If the user is the sole member of any companies, purge those companies and their related data
         for (const cid of soleCompanyIds) {
+            // Find bookings belonging to this company
+            const { data: compBookings } = await supabaseServer
+                .from('bookings')
+                .select('id')
+                .or(`borrower_company_id.eq.${cid},lender_company_id.eq.${cid}`);
+            const compBookingIds = (compBookings || []).map(b => b.id);
+            await cascadeDeleteBookings(compBookingIds);
+
             await Promise.all([
                 supabaseServer.from('dispute_messages').delete().eq('sender_company_id', cid),
                 supabaseServer.from('saved_searches').delete().eq('borrower_company_id', cid),
                 supabaseServer.from('incident_reports').delete().eq('company_id', cid),
-                supabaseServer.from('bookings').delete().eq('borrower_company_id', cid),
-                supabaseServer.from('bookings').delete().eq('lender_company_id', cid),
                 supabaseServer.from('worker_rates').delete().eq('company_id', cid),
                 supabaseServer.from('favorites').delete().eq('company_id', cid),
                 supabaseServer.from('time_entries').delete().eq('company_id', cid),
@@ -398,7 +464,15 @@ export async function DELETE(request: NextRequest) {
             }
         }
 
-        // 5. Purge all related user relational rows and foreign key references
+        // 5. Cascade-delete any bookings where this user is worker, cancelled_by, or primary_site_contact
+        const { data: userBookings } = await supabaseServer
+            .from('bookings')
+            .select('id')
+            .or(`worker_id.eq.${userId},cancelled_by.eq.${userId},primary_site_contact_id.eq.${userId}`);
+        const userBookingIds = (userBookings || []).map(b => b.id);
+        await cascadeDeleteBookings(userBookingIds);
+
+        // 6. Purge all related user relational rows and foreign key references
         await Promise.all([
             supabaseServer.from('company_members').delete().eq('user_id', userId),
             supabaseServer.from('company_invitations').delete().eq('invited_by', userId),
@@ -419,15 +493,12 @@ export async function DELETE(request: NextRequest) {
             supabaseServer.from('overtime_requests').delete().eq('requested_by', userId),
             supabaseServer.from('direct_messages').delete().eq('sender_user_id', userId),
             supabaseServer.from('direct_messages').delete().eq('worker_id', userId),
-            supabaseServer.from('bookings').delete().eq('worker_id', userId),
-            supabaseServer.from('bookings').delete().eq('cancelled_by', userId),
-            supabaseServer.from('bookings').delete().eq('primary_site_contact_id', userId),
             ...(userEmail ? [
                 supabaseServer.from('company_invitations').delete().ilike('email', userEmail.trim())
             ] : [])
         ]);
 
-        // 6. Delete from public.users table
+        // 7. Delete from public.users table
         const { error: userDeleteError } = await supabaseServer
             .from('users')
             .delete()
@@ -438,7 +509,7 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: `Failed to delete from users: ${userDeleteError.message}` }, { status: 500 });
         }
 
-        // 7. Delete permanently from Supabase Auth (auth.users)
+        // 8. Delete permanently from Supabase Auth (auth.users)
         const { error: authError } = await supabaseServer.auth.admin.deleteUser(userId);
         if (authError) {
             console.error("Error deleting from auth.users:", authError);
