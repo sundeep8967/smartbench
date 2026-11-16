@@ -15,3 +15,4 @@ SET travel_radius_miles = NULL,
 WHERE earliest_start_time IS NULL 
   AND latest_end_time IS NULL
   AND (travel_radius_miles = 50 OR travel_radius_miles IS NULL);
+
