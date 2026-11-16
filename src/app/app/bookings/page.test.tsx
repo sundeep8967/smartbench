@@ -147,4 +147,29 @@ describe('BookingsPage', () => {
         expect(screen.getByText('Accepted')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Accept Dispatch/i })).not.toBeInTheDocument();
     });
+
+    it('should hide "Review & Accept" and display "SLA Expired" badge when SLA deadline has elapsed', () => {
+        const mockBookings = [
+            {
+                id: 'bkg-expired-1234',
+                worker_id: 'test-user',
+                worker: { full_name: 'Jon Wegier' },
+                project: { name: 'New Project', address: '17450 Gerdine Path' },
+                start_date: '2026-11-13',
+                end_date: '2026-11-13',
+                total_amount: 40000,
+                status: 'Pending',
+                sla_deadline_at: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
+                worker_signed: false,
+                is_worker: true,
+            }
+        ];
+
+        (useSWR as any).mockReturnValue({ data: mockBookings, isLoading: false });
+
+        render(<BookingsPage />);
+
+        expect(screen.getAllByText(/SLA Expired/i).length).toBeGreaterThanOrEqual(1);
+        expect(screen.queryByRole('button', { name: /Review & Accept/i })).not.toBeInTheDocument();
+    });
 });

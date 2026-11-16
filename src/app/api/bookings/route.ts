@@ -43,6 +43,24 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Auto-cancel any Pending bookings whose SLA deadline has expired
+    try {
+        const { sweepExpiredSlaBookings } = await import('@/lib/services/sla-auto-cancel');
+        const sweepResults = await sweepExpiredSlaBookings(supabaseAdmin);
+        if (sweepResults.length > 0) {
+            const cancelledSet = new Set(sweepResults.filter(r => r.cancelled).map(r => r.bookingId));
+            for (const b of (bookings || [])) {
+                if (cancelledSet.has(b.id)) {
+                    b.status = 'Cancelled';
+                    (b as any).sla_timed_out = true;
+                    (b as any).cancellation_reason = 'SLA Response Window Expired';
+                }
+            }
+        }
+    } catch (slaSweepErr) {
+        console.error("Error sweeping expired SLA bookings:", slaSweepErr);
+    }
+
     // Auto-settle any uncontested claims whose 4-hour contest window has expired (§10.1 & §14)
     const nowIso = new Date().toISOString();
     if (bookings && bookings.length > 0) {
