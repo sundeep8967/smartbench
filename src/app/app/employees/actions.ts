@@ -101,21 +101,43 @@ export async function resendInviteAction(inviteId: string) {
 
         if (!user) throw new Error("Unauthorized");
 
-        // get the invite
+        // Look up by invite ID in company_invitations first, fallback to company_members if invite was for existing user
+        let inviteEmail: string | null = null;
+        let inviteCompanyId: string | null = null;
+
         const { data: invite } = await supabase
             .from('company_invitations')
             .select('*')
             .eq('id', inviteId)
-            .single();
+            .maybeSingle();
+
+        if (invite) {
+            inviteEmail = invite.email;
+            inviteCompanyId = invite.company_id;
+        } else {
+            // Check if inviteId is a company_members id
+            const adminSupabase = await createAdminClient();
+            const { data: memberRecord } = await adminSupabase
+                .from('company_members')
+                .select('company_id, user_id, user:users(email)')
+                .eq('id', inviteId)
+                .maybeSingle();
+
+            if (memberRecord) {
+                const u = Array.isArray(memberRecord.user) ? memberRecord.user[0] : (memberRecord.user as any);
+                inviteEmail = u?.email || null;
+                inviteCompanyId = memberRecord.company_id;
+            }
+        }
             
-        if (!invite) throw new Error("Invite not found");
+        if (!inviteEmail || !inviteCompanyId) throw new Error("Invite not found");
 
         // Verify company relation and admin role
         const { data: member } = await supabase
             .from('company_members')
             .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
-            .eq('company_id', invite.company_id)
+            .eq('company_id', inviteCompanyId)
             .eq('status', 'Active')
             .single();
 
@@ -131,10 +153,10 @@ export async function resendInviteAction(inviteId: string) {
         const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;
         const companyName = (companyData as any)?.name || 'SmartBench';
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartbench.app';
-        const inviteUrl = `${siteUrl}/login?invite_email=${encodeURIComponent(invite.email)}`;
+        const inviteUrl = `${siteUrl}/login?invite_email=${encodeURIComponent(inviteEmail)}`;
 
         await sendWorkerInvite({
-            email: invite.email,
+            email: inviteEmail,
             inviteUrl,
             companyName,
             inviterName: user.user_metadata?.full_name || 'An Admin'
@@ -154,21 +176,45 @@ export async function deleteInviteAction(inviteId: string) {
 
         if (!user) throw new Error("Unauthorized");
 
-        // get the invite
+        let inviteEmail: string | null = null;
+        let inviteCompanyId: string | null = null;
+        let memberRecordUserId: string | null = null;
+
+        // 1. Try finding in company_invitations first
         const { data: invite } = await supabase
             .from('company_invitations')
-            .select('company_id, email')
+            .select('id, company_id, email')
             .eq('id', inviteId)
-            .single();
+            .maybeSingle();
+
+        if (invite) {
+            inviteEmail = invite.email;
+            inviteCompanyId = invite.company_id;
+        } else {
+            // 2. Fallback: check if inviteId is a company_members id (for invited existing members)
+            const adminSupabase = await createAdminClient();
+            const { data: memberRecord } = await adminSupabase
+                .from('company_members')
+                .select('id, company_id, user_id, user:users(email)')
+                .eq('id', inviteId)
+                .maybeSingle();
+
+            if (memberRecord) {
+                const u = Array.isArray(memberRecord.user) ? memberRecord.user[0] : (memberRecord.user as any);
+                inviteEmail = u?.email || null;
+                inviteCompanyId = memberRecord.company_id;
+                memberRecordUserId = memberRecord.user_id;
+            }
+        }
             
-        if (!invite) throw new Error("Invite not found");
+        if (!inviteEmail || !inviteCompanyId) throw new Error("Invite not found");
 
         // Verify company relation and admin role
         const { data: member } = await supabase
             .from('company_members')
             .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
-            .eq('company_id', invite.company_id)
+            .eq('company_id', inviteCompanyId)
             .eq('status', 'Active')
             .single();
 
@@ -181,34 +227,42 @@ export async function deleteInviteAction(inviteId: string) {
         }
 
         const adminSupabase = await createAdminClient();
-        const { error } = await adminSupabase
+
+        // Delete from company_invitations (by id or by company_id + email)
+        await adminSupabase
             .from('company_invitations')
             .delete()
-            .eq('id', inviteId);
+            .or(`id.eq.${inviteId},and(company_id.eq.${inviteCompanyId},email.ilike.${inviteEmail.trim()})`);
 
-        if (error) throw new Error(error.message);
-
-        // Also clean up any 'Invited' company_members record for this user
-        const { data: inviteUser } = await adminSupabase
-            .from('users')
-            .select('id')
-            .ilike('email', invite.email.trim())
-            .maybeSingle();
-
-        if (inviteUser) {
+        // Clean up any company_members record with status 'Invited'
+        if (memberRecordUserId) {
             await adminSupabase
                 .from('company_members')
                 .delete()
-                .eq('user_id', inviteUser.id)
-                .eq('company_id', invite.company_id)
-                .eq('status', 'Invited');
+                .eq('user_id', memberRecordUserId)
+                .eq('company_id', inviteCompanyId);
+        } else {
+            const { data: inviteUser } = await adminSupabase
+                .from('users')
+                .select('id')
+                .ilike('email', inviteEmail.trim())
+                .maybeSingle();
+
+            if (inviteUser) {
+                await adminSupabase
+                    .from('company_members')
+                    .delete()
+                    .eq('user_id', inviteUser.id)
+                    .eq('company_id', inviteCompanyId)
+                    .eq('status', 'Invited');
+            }
         }
 
         // Send cancellation email
         const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;
         const companyName = (companyData as any)?.name || 'SmartBench';
         await sendInviteCancelledEmail(
-            invite.email,
+            inviteEmail,
             companyName,
             user.user_metadata?.full_name || 'An Admin'
         );
