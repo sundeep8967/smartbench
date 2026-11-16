@@ -674,6 +674,7 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
+            about_me: data.about_me || null,
             skills: updatedSkills,
             same_day_opt_in: data.same_day_opt_in ?? false,
             same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
@@ -1000,6 +1001,7 @@ export async function submitWorkerOnboardingAction() {
     const hasShiftTimes = Boolean(workerProfile.data?.earliest_start_time && workerProfile.data?.latest_end_time);
     const hasTools = Boolean(workerProfile.data?.tools_equipment?.trim());
     const hasAboutMe = Boolean(
+        (workerProfile.data?.about_me && typeof workerProfile.data.about_me === 'string' && workerProfile.data.about_me.trim()) ||
         (workerSkills?.about_me && typeof workerSkills.about_me === 'string' && workerSkills.about_me.trim())
     );
 

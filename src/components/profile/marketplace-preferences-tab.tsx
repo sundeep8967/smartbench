@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -127,7 +127,14 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         }
     }, [showAdvancedNotice, prepMinutes, travelMinutesPer5, travelRadius]);
 
+    // Track initialData serialization to only sync when incoming server props genuinely change
+    const initialDataSyncKey = `${initialData.travel_radius_miles ?? ""}_${initialData.earliest_start_time || ""}_${initialData.latest_end_time || ""}_${initialData.tools_equipment || ""}_${initialData.about_me || ""}_${initialData.same_day_opt_in ?? ""}_${initialData.same_day_notice_hours ?? ""}_${initialData.long_term_eligible ?? ""}`;
+    const lastSyncedKey = useRef(initialDataSyncKey);
+
     useEffect(() => {
+        if (lastSyncedKey.current === initialDataSyncKey) return;
+        lastSyncedKey.current = initialDataSyncKey;
+
         const nextSaved = {
             travelRadius: initialData.travel_radius_miles ?? null,
             earliestStartTime: initialData.earliest_start_time ?? null,
@@ -142,12 +149,14 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         setTravelRadius(nextSaved.travelRadius);
         setEarliestStartTime(nextSaved.earliestStartTime);
         setLatestEndTime(nextSaved.latestEndTime);
-        setToolsEquipment(nextSaved.toolsEquipment);
-        setAboutMe(nextSaved.aboutMe);
+        // Only overwrite toolsEquipment and aboutMe if user is not actively typing or if current state is empty
+        setToolsEquipment(prev => prev.trim() ? prev : nextSaved.toolsEquipment);
+        setAboutMe(prev => prev.trim() ? prev : nextSaved.aboutMe);
         setSameDayOptIn(nextSaved.sameDayOptIn);
         setSameDayNoticeHours(nextSaved.sameDayNoticeHours);
         setLongTermEligible(nextSaved.longTermEligible);
     }, [
+        initialDataSyncKey,
         initialData.travel_radius_miles,
         initialData.earliest_start_time,
         initialData.latest_end_time,
