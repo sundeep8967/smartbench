@@ -296,9 +296,11 @@ describe('Profile UI Tabs Functional Tests', () => {
             />
         );
 
-        // English proficiency dropdown placeholder should be visible, and the prompt text shown
+        // English proficiency dropdown placeholder should be visible, and the orange prompt text removed
         expect(screen.getByText('Select your English proficiency...')).toBeInTheDocument();
-        expect(screen.getByText('Select your English proficiency to unlock additional languages.')).toBeInTheDocument();
+        expect(screen.queryByText('Select your English proficiency to unlock additional languages.')).not.toBeInTheDocument();
+        // Additional languages proficiency placeholder should say "Select Proficiency"
+        expect(screen.getByText('Select Proficiency')).toBeInTheDocument();
     });
 
     it('CredentialsProfileTab: scopes search options to user trades & roles and excludes non-matching trades', async () => {
