@@ -644,7 +644,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                         </Label>
                         <Select value={englishProficiency} onValueChange={v => setEnglishProficiency(v)}>
                             <SelectTrigger className="bg-white max-w-sm">
-                                <SelectValue placeholder="Select your English proficiency..." />
+                                <SelectValue placeholder="Select Proficiency" />
                             </SelectTrigger>
                             <SelectContent>
                                 {PROFICIENCIES.map(prof => (
@@ -655,12 +655,6 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                             </SelectContent>
 
                         </Select>
-                        {/* Show description of the currently selected level below the trigger */}
-                        {englishConfirmed && (
-                            <p className="text-[11px] text-text-secondary">
-                                {PROFICIENCIES.find(p => p.value === englishProficiency)?.description}
-                            </p>
-                        )}
                     </div>
 
 
