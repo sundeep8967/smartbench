@@ -644,7 +644,7 @@ export function GeneralProfileTab({ initialData, targetUserId, hasCompany, isSup
                         </Label>
                         <Select value={englishProficiency} onValueChange={v => setEnglishProficiency(v)}>
                             <SelectTrigger className="bg-white max-w-sm">
-                                <SelectValue placeholder="Select Proficiency" />
+                                <SelectValue placeholder="Select your English proficiency..." />
                             </SelectTrigger>
                             <SelectContent>
                                 {PROFICIENCIES.map(prof => (
