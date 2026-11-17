@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown, Building2, CalendarDays, DollarSign } from "lucide-react";
+import { Loader2, UserCircle, Briefcase, Award, Navigation, Bell, X, Crown, Building2, CalendarDays, DollarSign, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -381,13 +381,17 @@ export default function ProfilePage() {
         (activeTab === "Marketplace" || activeTab === "Marketplace Preferences" || activeTab === "Work Preferences") ? "profile-preferences-form" :
         "profile-notifications-form";
 
-    // Re-broadcast isProfileComplete to header whenever it changes
+    // Re-broadcast isProfileComplete and user_state to header whenever it changes
     useEffect(() => {
         if (typeof window === "undefined") return;
         window.dispatchEvent(new CustomEvent("profileWorkerState", {
-            detail: { isProfileComplete }
+            detail: {
+                isProfileComplete,
+                userState: userData?.user_state,
+                isWorkerOnly: !userData?.isManagerOrAdmin && userData?.roles && userData.roles.length > 0,
+            }
         }));
-    }, [isProfileComplete]);
+    }, [isProfileComplete, userData?.user_state, userData?.isManagerOrAdmin, userData?.roles]);
 
     // Listen to global header Save Changes button clicks
     useEffect(() => {
@@ -589,6 +593,24 @@ export default function ProfilePage() {
                                                     </h2>
                                                 )}
                                             </div>
+                                            {!userData?.isManagerOrAdmin && userData?.hasCompany && (
+                                                <div className="pt-1">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        disabled={submittingOnboarding}
+                                                        onClick={handleSubmitOnboarding}
+                                                        className="h-8 text-xs font-semibold bg-primary text-white hover:bg-primary/90 flex items-center gap-1.5 cursor-pointer shadow-xs"
+                                                    >
+                                                        {submittingOnboarding ? (
+                                                            <Loader2 size={14} className="animate-spin" />
+                                                        ) : (
+                                                            <BadgeCheck size={14} />
+                                                        )}
+                                                        Submit for Approval
+                                                    </Button>
+                                                </div>
+                                            )}
                                             {!userData?.hasCompany && (
                                                 <div className="space-y-2 pt-0.5">
                                                     <p className="text-xs text-text-secondary">
