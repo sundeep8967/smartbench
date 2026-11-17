@@ -24,28 +24,13 @@ interface ListEmployeeDialogProps {
 export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, homeZipCode, userState, defaultMinShiftLength = 8, hasInsurance = true, onListSuccess, trigger }: ListEmployeeDialogProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [hourlyRate, setHourlyRate] = useState(rate ? String(rate) : "");
-    const [minShiftLength, setMinShiftLength] = useState(String(defaultMinShiftLength));
     const [insuranceError, setInsuranceError] = useState<string | null>(null);
     const { toast } = useToast();
 
-    const preventInvalidKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (["e", "E", "+", "-", " "].includes(e.key)) {
-            e.preventDefault();
-        }
-    };
-
-    const cleanNumber = (val: string): string => {
-        let sanitized = val.replace(/[^0-9.]/g, "");
-        const parts = sanitized.split(".");
-        if (parts.length > 2) {
-            sanitized = parts[0] + "." + parts.slice(1).join("");
-        }
-        if (parts.length === 2 && parts[1].length > 2) {
-            sanitized = parts[0] + "." + parts[1].slice(0, 2);
-        }
-        return sanitized;
-    };
+    // Rates and shift lengths are determined by the employee's configured rate & company policies.
+    // They are displayed as read-only values in this dialog and cannot be edited here.
+    const effectiveRate = rate ? Number(rate) : 0;
+    const effectiveShiftLength = defaultMinShiftLength || 8;
 
     const handleList = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -60,8 +45,8 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                 },
                 body: JSON.stringify({
                     workerId: employeeId,
-                    minimum_shift_length_hours: parseInt(minShiftLength),
-                    hourly_rate: parseFloat(hourlyRate)
+                    minimum_shift_length_hours: effectiveShiftLength,
+                    hourly_rate: effectiveRate
                 }),
             });
 
@@ -116,24 +101,28 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                     </DialogHeader>
 
                     <div className="py-4 space-y-4">
-                        <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4">
+                        <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 mb-4 space-y-2">
                             <div className="flex justify-between items-center text-sm">
-                                <span className="text-text-secondary">Trade:</span>
+                                <span className="text-text-secondary">Trade & Role:</span>
                                 <span className="font-medium text-gray-900">{trade || 'N/A'}</span>
                             </div>
-                            <div className="flex justify-between items-center text-sm mt-1">
-                                <span className="text-text-secondary">Current Rate:</span>
-                                <span className="font-medium text-gray-900">{hourlyRate ? `$${hourlyRate}/hr` : 'N/A'}</span>
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-text-secondary">Lending Rate:</span>
+                                <span className="font-bold text-gray-900">{effectiveRate > 0 ? `$${effectiveRate.toFixed(2)}/hr` : 'Not Set'}</span>
                             </div>
-                            <div className="flex justify-between items-center text-sm mt-1">
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-text-secondary">Minimum Shift Length:</span>
+                                <span className="font-medium text-gray-900">{effectiveShiftLength} Hours</span>
+                            </div>
+                            <div className="flex justify-between items-center text-sm">
                                 <span className="text-text-secondary">Home Zip Code:</span>
                                 <span className="font-medium text-gray-900">{homeZipCode || 'N/A'}</span>
                             </div>
                         </div>
 
-                        {(!trade || !homeZipCode || (userState && userState === 'Pending_Profile')) && (
+                        {(!trade || !homeZipCode || !effectiveRate || (userState && userState === 'Pending_Profile')) && (
                             <div className="bg-red-50 border border-red-100 text-red-700 text-sm p-3 rounded-md mb-4">
-                                <strong>Incomplete Profile:</strong> Employees must fully complete their profile steps (Trade, Experience, Zip Code) before they can be listed on the Marketplace. Status: {userState || 'Incomplete'}.
+                                <strong>Incomplete Profile / Rate:</strong> Employees must have their profile (Trade & Role, Zip Code) and lending rate configured before they can be listed on the Marketplace.
                             </div>
                         )}
 
@@ -151,23 +140,11 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                             </div>
                         )}
 
-                        <div className="space-y-2">
-                            <Label htmlFor="hourly_rate">Lending Rate ($/hr)</Label>
-                            <div className="relative">
-                                <span className="absolute left-3 top-2.5 text-text-secondary text-sm">$</span>
-                                <input
-                                    id="hourly_rate"
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={hourlyRate}
-                                    onKeyDown={preventInvalidKeys}
-                                    onChange={(e) => setHourlyRate(cleanNumber(e.target.value))}
-                                    placeholder="0.00"
-                                    className="w-full flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-7"
-                                    required
-                                />
-                            </div>
-                            <p className="text-xs text-text-secondary">The hourly amount your company earns when this worker is booked.</p>
+                        <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-lg text-xs text-blue-900 space-y-1">
+                            <p className="font-semibold">Listing Confirmation</p>
+                            <p className="text-blue-800">
+                                This worker will be listed on the marketplace using their configured lending rate of <strong>${effectiveRate > 0 ? effectiveRate.toFixed(2) : '0.00'}/hr</strong> and company minimum shift length of <strong>{effectiveShiftLength} hours</strong>. To adjust rates or policies, visit the employee's profile or company settings.
+                            </p>
                         </div>
 
                         {insuranceError && (
@@ -187,32 +164,13 @@ export function ListEmployeeDialog({ employeeId, employeeName, trade, rate, home
                                 </Button>
                             </div>
                         )}
-
-                        <div className="space-y-2">
-                            <Label htmlFor="shift_length">Minimum Shift Length (Hours)</Label>
-                            <Select value={minShiftLength} onValueChange={setMinShiftLength}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select hours" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="2">2 Hours</SelectItem>
-                                    <SelectItem value="3">3 Hours</SelectItem>
-                                    <SelectItem value="4">4 Hours</SelectItem>
-                                    <SelectItem value="5">5 Hours</SelectItem>
-                                    <SelectItem value="6">6 Hours</SelectItem>
-                                    <SelectItem value="7">7 Hours</SelectItem>
-                                    <SelectItem value="8">8 Hours</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-xs text-text-secondary">This worker will only appear in searches for shifts meeting this minimum.</p>
-                        </div>
                     </div>
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             <X className="mr-2 h-4 w-4" /> Cancel
                         </Button>
-                        <Button type="submit" disabled={loading || !trade || !homeZipCode || !hourlyRate || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}  >
+                        <Button type="submit" disabled={loading || !trade || !homeZipCode || effectiveRate <= 0 || userState === 'Pending_Profile' || !!insuranceError || !hasInsurance}  >
                             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Store className="mr-2 h-4 w-4" />}
                             List Employee
                         </Button>
