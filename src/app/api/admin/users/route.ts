@@ -472,7 +472,23 @@ export async function DELETE(request: NextRequest) {
         const userBookingIds = (userBookings || []).map(b => b.id);
         await cascadeDeleteBookings(userBookingIds);
 
-        // 6. Purge all related user relational rows and foreign key references
+        // 6. Purge direct time entries, dispute messages, and system settings references
+        // Note: time_entries has foreign keys: user_id -> auth.users(id), verified_by -> auth.users(id)
+        // dispute_messages has foreign key: sender_id -> auth.users(id)
+        // system_settings has foreign key: updated_by -> public.users(id)
+        const { data: userDirectTimeEntries } = await supabaseServer
+            .from('time_entries')
+            .select('id')
+            .or(`user_id.eq.${userId},verified_by.eq.${userId}`);
+        const directTeIds = (userDirectTimeEntries || []).map((t: any) => t.id);
+        if (directTeIds.length > 0) {
+            await supabaseServer.from('dispute_messages').delete().in('time_entry_id', directTeIds);
+            await supabaseServer.from('time_entries').delete().in('id', directTeIds);
+        }
+        await supabaseServer.from('dispute_messages').delete().eq('sender_id', userId);
+        await supabaseServer.from('system_settings').update({ updated_by: null }).eq('updated_by', userId);
+
+        // 7. Purge all related user relational rows and foreign key references
         await Promise.all([
             supabaseServer.from('company_members').delete().eq('user_id', userId),
             supabaseServer.from('company_invitations').delete().eq('invited_by', userId),
@@ -498,7 +514,7 @@ export async function DELETE(request: NextRequest) {
             ] : [])
         ]);
 
-        // 7. Delete from public.users table
+        // 8. Delete from public.users table
         const { error: userDeleteError } = await supabaseServer
             .from('users')
             .delete()
@@ -509,7 +525,7 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: `Failed to delete from users: ${userDeleteError.message}` }, { status: 500 });
         }
 
-        // 8. Delete permanently from Supabase Auth (auth.users)
+        // 9. Delete permanently from Supabase Auth (auth.users)
         const { error: authError } = await supabaseServer.auth.admin.deleteUser(userId);
         if (authError) {
             console.error("Error deleting from auth.users:", authError);
