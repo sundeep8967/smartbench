@@ -39,7 +39,38 @@ export default async function TimeClockPage({
     const rolesLower = memberRoles.map(r => r.toLowerCase());
     const isSupervisorOrAdmin = rolesLower.some(r => ['supervisor', 'admin', 'superadmin', 'manager'].includes(r));
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Resolve date window across company timezone and UTC to avoid shift cutoffs when UTC rolls over past 6:00/7:00 PM local time
+    const companyTimezone = (member?.company as any)?.timezone || 'America/Chicago';
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const toUtcDateStr = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    
+    const localDateStr = (() => {
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(now);
+        } catch {
+            return toUtcDateStr(now);
+        }
+    })();
+
+    const past14h = new Date(now.getTime() - 14 * 60 * 60 * 1000);
+    const future14h = new Date(now.getTime() + 14 * 60 * 60 * 1000);
+    const candidateDates = new Set<string>();
+    candidateDates.add(localDateStr);
+    candidateDates.add(toUtcDateStr(now));
+    candidateDates.add(toUtcDateStr(past14h));
+    candidateDates.add(toUtcDateStr(future14h));
+    for (const t of [past14h, now, future14h]) {
+        try {
+            candidateDates.add(new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(t));
+        } catch {
+            candidateDates.add(toUtcDateStr(t));
+        }
+    }
+    const sortedDates = Array.from(candidateDates).sort();
+    const queryMinDate = sortedDates[0];
+    const queryMaxDate = sortedDates[sortedDates.length - 1];
+    const todayStr = localDateStr;
 
     // Parallel fetch: active shift, recent shifts, today's booking
     const [activeShiftRes, recentShiftsRes, bookingRes] = await Promise.all([
@@ -63,7 +94,7 @@ export default async function TimeClockPage({
             .limit(10),
 
         // Find today's active/confirmed booking for this worker.
-        // Primary: booking dates include today.
+        // Queries across the 24-hour local/UTC active date range to capture shifts when UTC rolls over in the evening
         supabase
             .from('bookings')
             .select(`
@@ -74,8 +105,8 @@ export default async function TimeClockPage({
             `)
             .eq('worker_id', user.id)
             .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
-            .lte('start_date', todayStr)
-            .gte('end_date', todayStr)
+            .lte('start_date', queryMaxDate)
+            .gte('end_date', queryMinDate)
             .order('start_date', { ascending: false })
             .limit(1)
             .maybeSingle(),
@@ -159,12 +190,12 @@ export default async function TimeClockPage({
         }
 
         const [timeEntriesRes, policyRes, companyRes, overtimeReqRes] = await Promise.all([
-            // Look for all time_entries clocked in today for this user
+            // Look for all time_entries clocked in recently (within past 24 hours or candidate dates) for this user
             supabase
                 .from('time_entries')
                 .select('*')
                 .eq('user_id', user.id)
-                .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+                .gte('clock_in', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
                 .order('clock_in', { ascending: false }),
 
             // Lender's break/lunch policy (may be empty)
@@ -181,12 +212,12 @@ export default async function TimeClockPage({
                 .eq('id', booking.lender_company_id)
                 .maybeSingle(),
 
-            // Today's overtime requests for this booking
+            // Overtime requests for this booking across candidate dates
             supabase
                 .from('overtime_requests')
                 .select('*, requester:users!overtime_requests_requested_by_fkey(full_name)')
                 .eq('booking_id', booking.id)
-                .eq('shift_date', todayStr)
+                .in('shift_date', Array.from(candidateDates))
                 .order('created_at', { ascending: false }),
         ]);
 
@@ -223,7 +254,7 @@ export default async function TimeClockPage({
             .from('time_entries')
             .select('clock_in, clock_out, total_break_minutes')
             .eq('user_id', user.id)
-            .gte('clock_in', `${todayStr}T00:00:00+00:00`)
+            .gte('clock_in', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
             .not('clock_out', 'is', null);
 
         const listToSum = (allTodayEntries && allTodayEntries.length > 0)
@@ -252,17 +283,34 @@ export default async function TimeClockPage({
 
     if (resolvedBookingRes.data) {
         const b = resolvedBookingRes.data as any;
-        // Only enforce an access window if the booking is actually for today
-        const bookingIsForToday = b.start_date <= todayStr && b.end_date >= todayStr;
-        if (bookingIsForToday && b.shift_start_time && b.shift_end_time) {
+        // Calculate shift access window using company timezone and handling overnight crossing midnight
+        if (b.shift_start_time && b.shift_end_time) {
             const [sh, sm] = b.shift_start_time.split(':').map(Number);
             const [eh, em] = b.shift_end_time.split(':').map(Number);
-            const [y, m, d] = todayStr.split('-').map(Number);
-            const open = new Date(y, m - 1, d, sh, sm, 0, 0);
-            open.setMinutes(open.getMinutes() - 60);
-            const close = new Date(y, m - 1, d, eh, em, 0, 0);
-            close.setMinutes(close.getMinutes() + 240);
-            accessWindow = { open: open.toISOString(), close: close.toISOString() };
+            
+            const targetDateStr = (todayStr >= b.start_date && todayStr <= b.end_date)
+                ? todayStr
+                : b.start_date;
+            const [y, m, d] = targetDateStr.split('-').map(Number);
+
+            const parseTzOffsetMins = (date: Date, tz: string) => {
+                const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+                const tzDate = new Date(date.toLocaleString('en-US', { timeZone: tz }));
+                return (tzDate.getTime() - utcDate.getTime()) / 60000;
+            };
+
+            const offsetMins = parseTzOffsetMins(now, companyTimezone);
+            const openUtcMs = Date.UTC(y, m - 1, d, sh, sm, 0) - (offsetMins * 60000) - (60 * 60 * 1000);
+            let closeUtcMs = Date.UTC(y, m - 1, d, eh, em, 0) - (offsetMins * 60000);
+            if (eh * 60 + em <= sh * 60 + sm) {
+                closeUtcMs += 24 * 60 * 60 * 1000; // Overnight shift crossing midnight
+            }
+            closeUtcMs += 4 * 60 * 60 * 1000; // 4 hours after shift ends
+
+            accessWindow = {
+                open: new Date(openUtcMs).toISOString(),
+                close: new Date(closeUtcMs).toISOString()
+            };
         }
 
         // Check if the worker completed the safety orientation for this booking
@@ -377,14 +425,17 @@ export default async function TimeClockPage({
         }
 
         // Fetch worker on-site arrival check-in ("I'm Here") and Early Start status
-        const todayDateStr = new Date().toISOString().split('T')[0];
+        // Check for check-in/early-start across candidate dates (local date, UTC date) to handle evening/overnight shifts
+        const checkinTypes = Array.from(candidateDates).map(d => `Worker_On_Site_Checkin_${d}`);
+        const earlyStartTypes = Array.from(candidateDates).map(d => `Early_Start_Request_${d}`);
+
         const [workerCheckinAg, earlyStartReqAg] = await Promise.all([
             (adminSupabase
                 .from('user_agreements' as any) as any)
                 .select('id, timestamp, signature_hash')
                 .eq('user_id', user.id)
                 .eq('booking_id', b.id)
-                .eq('agreement_type', `Worker_On_Site_Checkin_${todayDateStr}`)
+                .in('agreement_type', checkinTypes)
                 .order('timestamp', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
@@ -392,7 +443,7 @@ export default async function TimeClockPage({
                 .from('user_agreements' as any) as any)
                 .select('id, timestamp, user:users!user_agreements_user_id_fkey(full_name)')
                 .eq('booking_id', b.id)
-                .eq('agreement_type', `Early_Start_Request_${todayDateStr}`)
+                .in('agreement_type', earlyStartTypes)
                 .order('timestamp', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
