@@ -51,7 +51,31 @@ export async function timeClockAction(
                 throw new Error("You already have an active shift in progress.");
             }
 
-            const todayStr = new Date().toISOString().split('T')[0];
+            const now = new Date();
+            const pad = (n: number) => String(n).padStart(2, '0');
+            const toUtcDateStr = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+            const companyTz = 'America/Chicago';
+            const localDateStr = (() => {
+                try {
+                    return new Intl.DateTimeFormat('en-CA', { timeZone: companyTz }).format(now);
+                } catch {
+                    return toUtcDateStr(now);
+                }
+            })();
+            const past14h = new Date(now.getTime() - 14 * 60 * 60 * 1000);
+            const future14h = new Date(now.getTime() + 14 * 60 * 60 * 1000);
+            const candidateDates = new Set<string>([localDateStr, toUtcDateStr(now), toUtcDateStr(past14h), toUtcDateStr(future14h)]);
+            for (const t of [past14h, now, future14h]) {
+                try {
+                    candidateDates.add(new Intl.DateTimeFormat('en-CA', { timeZone: companyTz }).format(t));
+                } catch {
+                    candidateDates.add(toUtcDateStr(t));
+                }
+            }
+            const sortedDates = Array.from(candidateDates).sort();
+            const queryMinDate = sortedDates[0];
+            const queryMaxDate = sortedDates[sortedDates.length - 1];
+            const todayStr = localDateStr;
 
             // Section 7.4: Gated Clock-In — secondary insurance approval must be complete
             let bookingId: string | null = null;
@@ -62,8 +86,10 @@ export async function timeClockAction(
                     .eq('worker_id', user.id)
                     .eq('project_id', projectId)
                     .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
-                    .lte('start_date', todayStr)
-                    .gte('end_date', todayStr)
+                    .lte('start_date', queryMaxDate)
+                    .gte('end_date', queryMinDate)
+                    .order('start_date', { ascending: false })
+                    .limit(1)
                     .maybeSingle() as any);
 
                 // Fallback for testing: look up any confirmed/active booking for this project/worker
@@ -119,7 +145,6 @@ export async function timeClockAction(
                 .not('clock_out', 'is', null);
 
             let totalMinutesWorkedToday = 0;
-            const now = new Date();
             const localTodayDateString = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
             const matchingTodayEntries = (todayEntries || []).filter(e => {
                 if (!e.clock_in) return false;
@@ -134,12 +159,12 @@ export async function timeClockAction(
             });
             const totalHoursWorkedToday = totalMinutesWorkedToday / 60;
 
-            // Check if there is an approved overtime request for today
+            // Check if there is an approved overtime request across candidate dates
             let otQuery = supabase
                 .from('overtime_requests')
                 .select('id, requested_hours, status')
                 .eq('worker_id', user.id)
-                .eq('shift_date', todayStr)
+                .in('shift_date', Array.from(candidateDates))
                 .eq('status', 'Approved');
 
             if (bookingId) {
