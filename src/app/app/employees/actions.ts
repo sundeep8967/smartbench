@@ -397,7 +397,23 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
             await adminSupabase.from('bookings').delete().in('id', userBookingIds);
         }
 
-        // 4. Purge all related relational rows
+        // 4. Purge direct time entries, dispute messages, and system settings references
+        // Note: time_entries has foreign keys: user_id -> auth.users(id), verified_by -> auth.users(id)
+        // dispute_messages has foreign key: sender_id -> auth.users(id)
+        // system_settings has foreign key: updated_by -> public.users(id)
+        const { data: userDirectTimeEntries } = await adminSupabase
+            .from('time_entries')
+            .select('id')
+            .or(`user_id.eq.${targetUserId},verified_by.eq.${targetUserId}`);
+        const directTeIds = (userDirectTimeEntries || []).map((t: any) => t.id);
+        if (directTeIds.length > 0) {
+            await adminSupabase.from('dispute_messages').delete().in('time_entry_id', directTeIds);
+            await adminSupabase.from('time_entries').delete().in('id', directTeIds);
+        }
+        await adminSupabase.from('dispute_messages').delete().eq('sender_id', targetUserId);
+        await adminSupabase.from('system_settings').update({ updated_by: null }).eq('updated_by', targetUserId);
+
+        // 5. Purge all related relational rows
         await Promise.all([
             adminSupabase.from('company_members').delete().eq('user_id', targetUserId),
             adminSupabase.from('worker_roles').delete().eq('worker_id', targetUserId),
