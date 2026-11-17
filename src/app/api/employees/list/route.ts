@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Upsert worker availability
-        const { error: availabilityError } = await supabase
+        const { error: availabilityError } = await (adminSupabase as any)
             .from('worker_availability')
             .upsert({
                 worker_id: workerId,
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Upsert worker rate
-        const { error: rateError } = await supabase
+        const { error: rateError } = await (adminSupabase as any)
             .from('worker_rates')
             .upsert({
                 worker_id: workerId,
@@ -162,10 +162,10 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Failed to save lending rate" }, { status: 500 });
         }
 
-        // Update user state to Listed
-        const { error: userStateError } = await supabase
+        // Update user state to Listed using admin client (bypasses users RLS)
+        const { error: userStateError } = await (adminSupabase as any)
             .from('users')
-            .update({ user_state: 'Listed' })
+            .update({ user_state: 'Listed', updated_at: new Date().toISOString() })
             .eq('id', workerId);
 
         if (userStateError) {
@@ -183,6 +183,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
     try {
         const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
         const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
@@ -215,7 +216,7 @@ export async function DELETE(request: NextRequest) {
         }
 
         // Update worker availability to inactive (unlisted from marketplace)
-        const { error: availabilityError } = await supabase
+        const { error: availabilityError } = await (adminSupabase as any)
             .from('worker_availability')
             .update({ is_active: false })
             .eq('worker_id', workerId)
@@ -226,10 +227,10 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
         }
 
-        // Revert user state back to Profile_Complete (worker remains active in company)
-        const { error: userStateError } = await supabase
+        // Revert user state back to Profile_Complete using admin client (worker remains active in company)
+        const { error: userStateError } = await (adminSupabase as any)
             .from('users')
-            .update({ user_state: 'Profile_Complete' })
+            .update({ user_state: 'Profile_Complete', updated_at: new Date().toISOString() })
             .eq('id', workerId);
 
         if (userStateError) {
