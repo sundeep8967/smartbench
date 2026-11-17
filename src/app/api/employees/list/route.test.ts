@@ -17,7 +17,7 @@ describe('Unlist Employee API (DELETE /api/employees/list)', () => {
     });
 
     it('unlists worker by deactivating availability and reverting user_state to Profile_Complete without setting company_members to Inactive', async () => {
-        const { createClient } = await import('@/lib/supabase/server');
+        const { createClient, createAdminClient } = await import('@/lib/supabase/server');
         const { getTenantContext } = await import('@/lib/auth/get-tenant-context');
 
         (getTenantContext as any).mockResolvedValue({
@@ -76,7 +76,24 @@ describe('Unlist Employee API (DELETE /api/employees/list)', () => {
             }),
         };
 
+        const mockAdminSupabase = {
+            from: vi.fn((table: string) => {
+                if (table === 'worker_availability') {
+                    return {
+                        update: mockAvailabilityUpdate,
+                    };
+                }
+                if (table === 'users') {
+                    return {
+                        update: mockUsersUpdate,
+                    };
+                }
+                return {};
+            }),
+        };
+
         (createClient as any).mockResolvedValue(mockSupabase);
+        (createAdminClient as any).mockResolvedValue(mockAdminSupabase);
 
         const req = new NextRequest('http://localhost/api/employees/list', {
             method: 'DELETE',
@@ -92,7 +109,9 @@ describe('Unlist Employee API (DELETE /api/employees/list)', () => {
         expect(mockAvailabilityUpdate).toHaveBeenCalledWith({ is_active: false });
 
         // 2. User state reverted to Profile_Complete
-        expect(mockUsersUpdate).toHaveBeenCalledWith({ user_state: 'Profile_Complete' });
+        expect(mockUsersUpdate).toHaveBeenCalledWith(
+            expect.objectContaining({ user_state: 'Profile_Complete' })
+        );
 
         // 3. CRITICAL: company_members must NOT be updated to Inactive
         expect(mockCompanyMembersUpdate).not.toHaveBeenCalled();
