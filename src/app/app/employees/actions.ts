@@ -225,21 +225,25 @@ export async function deleteInviteAction(inviteId: string) {
             
         if (!inviteEmail || !inviteCompanyId) throw new Error("Invite not found");
 
-        // Verify company relation and admin role
-        const { data: member } = await supabase
+        // Verify company relation and admin/superadmin role
+        const { data: allUserMemberships } = await supabase
             .from('company_members')
             .select('company_id, roles, companies(name)')
             .eq('user_id', user.id)
-            .eq('company_id', inviteCompanyId)
-            .eq('status', 'Active')
-            .single();
+            .eq('status', 'Active');
 
-        if (!member) throw new Error("Forbidden");
+        const isSuperAdmin = (allUserMemberships || []).some(m =>
+            (m.roles as string[] || []).some(r => r.toLowerCase() === 'superadmin')
+        );
 
-        // Check Role
-        const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes('admin') && !roles.includes('manager')) {
-            throw new Error("You must be an admin or manager to manage invites.");
+        let authorizedMember = (allUserMemberships || []).find(m => m.company_id === inviteCompanyId);
+
+        if (!isSuperAdmin) {
+            if (!authorizedMember) throw new Error("Forbidden");
+            const roles = (authorizedMember.roles as string[] || []).map(r => r.toLowerCase());
+            if (!roles.includes('admin') && !roles.includes('manager')) {
+                throw new Error("You must be an admin or manager to manage invites.");
+            }
         }
 
         const adminSupabase = await createAdminClient();
@@ -275,7 +279,8 @@ export async function deleteInviteAction(inviteId: string) {
         }
 
         // Send cancellation email
-        const companyData = Array.isArray(member.companies) ? member.companies[0] : member.companies;
+        const targetMember = authorizedMember || (allUserMemberships && allUserMemberships[0]);
+        const companyData = targetMember ? (Array.isArray(targetMember.companies) ? targetMember.companies[0] : targetMember.companies) : null;
         const companyName = (companyData as any)?.name || 'SmartBench';
         await sendInviteCancelledEmail(
             inviteEmail,
@@ -351,11 +356,16 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
 
         const userEmail = userRecord?.email;
 
-        // 3. Cascade-delete any bookings where targetUserId is worker, cancelled_by, or primary_site_contact
+        // 3. Decouple non-worker booking references, then cascade-delete bookings where user is the worker
+        await Promise.all([
+            adminSupabase.from('bookings').update({ cancelled_by: null }).eq('cancelled_by', targetUserId),
+            adminSupabase.from('bookings').update({ primary_site_contact_id: null }).eq('primary_site_contact_id', targetUserId)
+        ]);
+
         const { data: userBookings } = await adminSupabase
             .from('bookings')
             .select('id, stripe_payment_intent_id, status')
-            .or(`worker_id.eq.${targetUserId},cancelled_by.eq.${targetUserId},primary_site_contact_id.eq.${targetUserId}`);
+            .eq('worker_id', targetUserId);
         const userBookingIds = (userBookings || []).map(b => b.id);
 
         if (userBookingIds.length > 0) {
@@ -394,7 +404,11 @@ export async function hardPurgeEmployeeAccountAction(targetUserId: string) {
             ]);
 
             // Delete bookings
-            await adminSupabase.from('bookings').delete().in('id', userBookingIds);
+            const { error: delBookingsErr } = await adminSupabase.from('bookings').delete().in('id', userBookingIds);
+            if (delBookingsErr) {
+                console.error("[hardPurgeEmployeeAccountAction] Error deleting bookings:", delBookingsErr);
+                throw new Error(`Failed to cascade delete bookings: ${delBookingsErr.message}`);
+            }
         }
 
         // 4. Purge direct time entries, dispute messages, and system settings references

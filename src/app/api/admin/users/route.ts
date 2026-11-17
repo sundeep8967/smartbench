@@ -321,6 +321,27 @@ export async function DELETE(request: NextRequest) {
             return NextResponse.json({ error: "Cannot purge your own superadmin account." }, { status: 400 });
         }
 
+        // Handle pending invitations (synthetic ID: invite-{uuid})
+        if (typeof userId === 'string' && userId.startsWith('invite-')) {
+            const rawInviteId = userId.replace(/^invite-/, '');
+            const { data: inv } = await supabaseServer
+                .from('company_invitations')
+                .select('id, email, company_id')
+                .eq('id', rawInviteId)
+                .maybeSingle();
+
+            if (inv) {
+                await Promise.all([
+                    supabaseServer.from('company_invitations').delete().eq('id', inv.id),
+                    inv.email ? supabaseServer.from('company_members').delete().eq('company_id', inv.company_id).eq('status', 'Invited') : Promise.resolve()
+                ]);
+            } else {
+                await supabaseServer.from('company_invitations').delete().eq('id', rawInviteId);
+            }
+
+            return NextResponse.json({ success: true, message: "Invitation cancelled and removed." });
+        }
+
         // Negative Scenario Guard: Block purge if user has active or in-progress shifts
         const { data: activeShifts } = await supabaseServer
             .from('bookings')
@@ -422,7 +443,11 @@ export async function DELETE(request: NextRequest) {
             ]);
 
             // 3. Delete the bookings themselves
-            await supabaseServer.from('bookings').delete().in('id', targetBookingIds);
+            const { error: delBookingsErr } = await supabaseServer.from('bookings').delete().in('id', targetBookingIds);
+            if (delBookingsErr) {
+                console.error("[DELETE /api/admin/users] Error deleting bookings:", delBookingsErr);
+                throw new Error(`Failed to cascade delete bookings: ${delBookingsErr.message}`);
+            }
         };
 
         // 4. If the user is the sole member of any companies, purge those companies and their related data
@@ -464,11 +489,16 @@ export async function DELETE(request: NextRequest) {
             }
         }
 
-        // 5. Cascade-delete any bookings where this user is worker, cancelled_by, or primary_site_contact
+        // 5. Decouple non-worker booking references, then cascade-delete bookings where user is the worker
+        await Promise.all([
+            supabaseServer.from('bookings').update({ cancelled_by: null }).eq('cancelled_by', userId),
+            supabaseServer.from('bookings').update({ primary_site_contact_id: null }).eq('primary_site_contact_id', userId)
+        ]);
+
         const { data: userBookings } = await supabaseServer
             .from('bookings')
             .select('id')
-            .or(`worker_id.eq.${userId},cancelled_by.eq.${userId},primary_site_contact_id.eq.${userId}`);
+            .eq('worker_id', userId);
         const userBookingIds = (userBookings || []).map(b => b.id);
         await cascadeDeleteBookings(userBookingIds);
 
