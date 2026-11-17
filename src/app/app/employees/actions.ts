@@ -41,7 +41,27 @@ export async function deleteEmployeeAction(userId: string) {
         throw new Error("Cannot remove employee with active or pending bookings. Please complete or cancel all active bookings first.");
     }
 
-    // Remove from company
+    // 1. Fetch user info (email) before deleting any records to guarantee email resolution
+    const { data: removedUser } = await adminSupabase
+        .from('users')
+        .select('email')
+        .eq('id', userId)
+        .maybeSingle();
+
+    // 2. Fetch auth user email fallback if public.users didn't have email
+    let userEmail = removedUser?.email || null;
+    if (!userEmail) {
+        try {
+            const { data: authUser } = await adminSupabase.auth.admin.getUserById(userId);
+            if (authUser?.user?.email) {
+                userEmail = authUser.user.email;
+            }
+        } catch (e) {
+            console.warn("Could not fetch auth user email fallback in deleteEmployeeAction:", e);
+        }
+    }
+
+    // 3. Remove ALL company_members rows for this user in this company (both Active and Invited)
     const { error } = await adminSupabase
         .from('company_members')
         .delete()
@@ -50,7 +70,17 @@ export async function deleteEmployeeAction(userId: string) {
 
     if (error) throw new Error(error.message);
 
-    // Reset user_state back to Pending_Profile so if they are re-invited,
+    // 4. Purge ALL invitations for this user in this company (by email, case-insensitive, any status)
+    if (userEmail) {
+        const trimmedEmail = userEmail.trim().toLowerCase();
+        await adminSupabase
+            .from('company_invitations')
+            .delete()
+            .ilike('email', trimmedEmail)
+            .eq('company_id', member.company_id);
+    }
+
+    // 5. Reset user_state back to Pending_Profile so if they are re-invited,
     // they must complete and re-submit their profile for approval again.
     // Only reset non-admin/non-manager/non-supervisor workers.
     await adminSupabase
@@ -58,20 +88,6 @@ export async function deleteEmployeeAction(userId: string) {
         .update({ user_state: 'Pending_Profile', updated_at: new Date().toISOString() })
         .eq('id', userId)
         .not('user_state', 'is', null);
-
-    // Also purge all pending invitations for this user in this company
-    const { data: removedUser } = await adminSupabase
-        .from('users')
-        .select('email')
-        .eq('id', userId)
-        .maybeSingle();
-    if (removedUser?.email) {
-        await adminSupabase
-            .from('company_invitations')
-            .delete()
-            .ilike('email', removedUser.email.trim())
-            .eq('company_id', member.company_id);
-    }
 
     // Clean up worker company associations (rates and availability for this company)
     await Promise.all([

@@ -40,10 +40,16 @@ export async function acceptInvite(userId: string, email: string, ipAddress?: st
             console.log(`User ${userId} already belongs to company ${existingMembership.company_id}. Skipping invite acceptance (single-company policy).`);
             return;
         }
-        // Same company re-invite: just mark invitation as accepted, do not downgrade the membership.
+        // Same company re-invite: mark all matching pending invitations as accepted, do not downgrade the membership.
+        await adminSupabase
+            .from('company_invitations')
+            .update({ status: 'accepted' })
+            .ilike('email', normalizedEmail)
+            .eq('company_id', existingMembership.company_id)
+            .eq('status', 'pending');
+
         if (invitations && invitations.length > 0) {
             const matchingInvite = invitations[0];
-            await adminSupabase.from('company_invitations').update({ status: 'accepted' }).eq('id', matchingInvite.id);
 
             // If an explicit full_name was provided on the invite, update it
             if (matchingInvite.full_name?.trim()) {
