@@ -653,7 +653,7 @@ export default function EmployeesPage() {
                                                 <ListEmployeeDialog
                                                     employeeId={employee.user_id}
                                                     employeeName={employee.name}
-                                                    trade={employee.trade}
+                                                    trade={employee.primary_role ? `${employee.primary_role.trade_name} › ${employee.primary_role.role_name}` : employee.trade}
                                                     rate={employee.hourly_rate}
                                                     homeZipCode={employee.home_zip_code}
                                                     userState={employee.user_state}
@@ -845,7 +845,7 @@ export default function EmployeesPage() {
                                                     <ListEmployeeDialog
                                                         employeeId={employee.user_id}
                                                         employeeName={employee.name}
-                                                        trade={employee.trade}
+                                                        trade={employee.primary_role ? `${employee.primary_role.trade_name} › ${employee.primary_role.role_name}` : employee.trade}
                                                         rate={employee.hourly_rate}
                                                         homeZipCode={employee.home_zip_code}
                                                         userState={employee.user_state}
