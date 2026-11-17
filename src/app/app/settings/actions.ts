@@ -1516,14 +1516,51 @@ export async function purgeUserAccountAction() {
         }
     }
 
+    // Helper to cascade delete bookings and all child tables
+    const cascadeDeleteBookings = async (targetBookingIds: string[]) => {
+        if (!targetBookingIds || targetBookingIds.length === 0) return;
+
+        // 1. Time entries & disputes
+        const { data: timeEntries } = await adminSupabase
+            .from('time_entries')
+            .select('id')
+            .in('booking_id', targetBookingIds);
+        const teIds = (timeEntries || []).map(t => t.id);
+        if (teIds.length > 0) {
+            await adminSupabase.from('dispute_messages').delete().in('time_entry_id', teIds);
+            await adminSupabase.from('time_entries').delete().in('id', teIds);
+        }
+
+        // 2. Booking child dependencies
+        await Promise.all([
+            adminSupabase.from('user_agreements').delete().in('booking_id', targetBookingIds),
+            adminSupabase.from('incident_reports').delete().in('booking_id', targetBookingIds),
+            (adminSupabase as any).from('account_health_ledger').delete().in('booking_id', targetBookingIds),
+            adminSupabase.from('overtime_requests').delete().in('booking_id', targetBookingIds),
+            (adminSupabase as any).from('booking_shifts').delete().in('booking_id', targetBookingIds)
+        ]);
+
+        // 3. Delete the bookings themselves
+        const { error: delBookingsErr } = await adminSupabase.from('bookings').delete().in('id', targetBookingIds);
+        if (delBookingsErr) {
+            console.error("[deleteUserSelfAccountAction] Error deleting bookings:", delBookingsErr);
+            throw new Error(`Failed to cascade delete bookings: ${delBookingsErr.message}`);
+        }
+    };
+
     // 4. If the user is the sole member of any companies, purge those companies and their related data
     for (const cid of soleCompanyIds) {
+        const { data: compBookings } = await adminSupabase
+            .from('bookings')
+            .select('id')
+            .or(`borrower_company_id.eq.${cid},lender_company_id.eq.${cid}`);
+        const compBookingIds = (compBookings || []).map(b => b.id);
+        await cascadeDeleteBookings(compBookingIds);
+
         await Promise.all([
             adminSupabase.from('dispute_messages').delete().eq('sender_company_id', cid),
             adminSupabase.from('saved_searches').delete().eq('borrower_company_id', cid),
             adminSupabase.from('incident_reports').delete().eq('company_id', cid),
-            adminSupabase.from('bookings').delete().eq('borrower_company_id', cid),
-            adminSupabase.from('bookings').delete().eq('lender_company_id', cid),
             adminSupabase.from('worker_rates').delete().eq('company_id', cid),
             adminSupabase.from('favorites').delete().eq('company_id', cid),
             adminSupabase.from('time_entries').delete().eq('company_id', cid),
@@ -1549,7 +1586,33 @@ export async function purgeUserAccountAction() {
         }
     }
 
-    // 5. Purge all related user relational rows and foreign key references
+    // 5. Decouple non-worker booking references, then cascade-delete bookings where user is the worker
+    await Promise.all([
+        adminSupabase.from('bookings').update({ cancelled_by: null }).eq('cancelled_by', userId),
+        adminSupabase.from('bookings').update({ primary_site_contact_id: null }).eq('primary_site_contact_id', userId)
+    ]);
+
+    const { data: userBookings } = await adminSupabase
+        .from('bookings')
+        .select('id')
+        .eq('worker_id', userId);
+    const userBookingIds = (userBookings || []).map(b => b.id);
+    await cascadeDeleteBookings(userBookingIds);
+
+    // 6. Purge direct time entries, dispute messages, and system settings references
+    const { data: userDirectTimeEntries } = await adminSupabase
+        .from('time_entries')
+        .select('id')
+        .or(`user_id.eq.${userId},verified_by.eq.${userId}`);
+    const directTeIds = (userDirectTimeEntries || []).map((t: any) => t.id);
+    if (directTeIds.length > 0) {
+        await adminSupabase.from('dispute_messages').delete().in('time_entry_id', directTeIds);
+        await adminSupabase.from('time_entries').delete().in('id', directTeIds);
+    }
+    await adminSupabase.from('dispute_messages').delete().eq('sender_id', userId);
+    await adminSupabase.from('system_settings').update({ updated_by: null }).eq('updated_by', userId);
+
+    // 7. Purge all related user relational rows and foreign key references
     await Promise.all([
         adminSupabase.from('company_members').delete().eq('user_id', userId),
         adminSupabase.from('company_invitations').delete().eq('invited_by', userId),
@@ -1570,9 +1633,6 @@ export async function purgeUserAccountAction() {
         adminSupabase.from('overtime_requests').delete().eq('requested_by', userId),
         adminSupabase.from('direct_messages').delete().eq('sender_user_id', userId),
         adminSupabase.from('direct_messages').delete().eq('worker_id', userId),
-        adminSupabase.from('bookings').delete().eq('worker_id', userId),
-        adminSupabase.from('bookings').delete().eq('cancelled_by', userId),
-        adminSupabase.from('bookings').delete().eq('primary_site_contact_id', userId),
         ...(userEmail ? [
             adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
         ] : [])
