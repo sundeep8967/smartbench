@@ -34,9 +34,8 @@ export async function GET(request: NextRequest) {
     // Get employee profiles separately using admin client (bypasses user-only RLS)
     const userIds = (members || []).map(m => m.user_id);
     const { data: profiles } = userIds.length > 0
-        ? await adminSupabase
-            .from('worker_profiles')
-            .select('user_id, trade, skills, photo_url, home_zip_code, max_travel_distance_miles, tools_equipment, shifts_worked, on_time_rating, overall_rating, languages')
+        ? await (adminSupabase.from('worker_profiles') as any)
+            .select('user_id, trade, skills, photo_url, home_zip_code, home_city, max_travel_distance_miles, travel_radius_miles, earliest_start_time, latest_end_time, tools_equipment, shifts_worked, on_time_rating, overall_rating, languages')
             .in('user_id', userIds)
         : { data: [] };
 
@@ -58,7 +57,7 @@ export async function GET(request: NextRequest) {
         certsMap.set(c.worker_id, list);
     }
 
-    const profilesMap = new Map((profiles || []).map(p => [p.user_id, p]));
+    const profilesMap = new Map<string, any>((profiles || []).map((p: any) => [p.user_id, p]));
 
     // Get structured roles (with specialties + experience)
     const { data: workerRoles } = userIds.length > 0
@@ -194,12 +193,33 @@ export async function GET(request: NextRequest) {
         const hasEnglish = Array.isArray(workerProfile?.languages)
             ? workerProfile.languages.some((l: any) => l.name === 'English' && l.proficiency)
             : false;
+
+        const workerSkills = (workerProfile?.skills && typeof workerProfile.skills === 'object' && !Array.isArray(workerProfile.skills))
+            ? workerProfile.skills
+            : {};
+        const holdsRecommended = workerSkills.holds_recommended_credentials !== false;
+        const certsCount = (certsMap.get(m.user_id) || []).length;
+        const meetsCredentials = !holdsRecommended || certsCount > 0;
+
+        const travelRadius = workerProfile?.travel_radius_miles ?? workerProfile?.max_travel_distance_miles;
+        const hasTravelRadius = typeof travelRadius === 'number' && travelRadius > 0;
+        const hasShiftTimes = Boolean(workerProfile?.earliest_start_time && workerProfile?.latest_end_time);
+        const hasTools = Boolean(workerProfile?.tools_equipment?.trim());
+        const hasAboutMe = Boolean(
+            (workerSkills?.about_me && typeof workerSkills.about_me === 'string' && workerSkills.about_me.trim())
+        );
+
         const isProfileReady = Boolean(
             primaryRole?.role_name &&
-            workerProfile?.home_zip_code?.trim() &&
+            (workerProfile?.home_zip_code?.trim() || workerProfile?.home_city?.trim()) &&
             userRow?.full_name?.trim() &&
             userRow?.mobile_number?.trim() &&
-            hasEnglish
+            hasEnglish &&
+            meetsCredentials &&
+            hasTravelRadius &&
+            hasShiftTimes &&
+            hasTools &&
+            hasAboutMe
         );
 
         let deploymentStatus: string = 'Onboarding';
@@ -210,17 +230,17 @@ export async function GET(request: NextRequest) {
 
         if (isDeployed) {
             deploymentStatus = 'Hired';
-        } else if (isListed && effectiveUserState === 'Listed') {
+        } else if (isListed && effectiveUserState === 'Listed' && isProfileReady) {
             deploymentStatus = 'Listed';
         } else if (effectiveUserState === 'Pending_Review') {
             deploymentStatus = 'Pending Approval';
         } else if (effectiveUserState === 'Profile_Rejected') {
             deploymentStatus = 'Profile Rejected';
-        } else if (effectiveUserState === 'Profile_Complete' || (isManagerOrAdminMember && isProfileReady)) {
+        } else if ((effectiveUserState === 'Profile_Complete' && isProfileReady) || (isManagerOrAdminMember && isProfileReady)) {
             deploymentStatus = 'Available';
             effectiveUserState = 'Profile_Complete';
         } else {
-            // Worker is in the onboarding stage (profile not submitted/completed)
+            // Worker is in the onboarding stage (profile not submitted/completed or missing required fields)
             deploymentStatus = 'Onboarding';
         }
 

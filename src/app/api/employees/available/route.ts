@@ -264,6 +264,16 @@ export async function GET(request: NextRequest) {
             return false;
         }
 
+        // Strict completeness verification: Tools & Equipment and About Me are required
+        const hasTools = Boolean(w.tools_equipment && typeof w.tools_equipment === 'string' && w.tools_equipment.trim());
+        const hasAboutMe = Boolean(
+            (w.about_me && typeof w.about_me === 'string' && w.about_me.trim()) ||
+            (w.skills?.about_me && typeof w.skills.about_me === 'string' && w.skills.about_me.trim())
+        );
+        if (!hasTools || !hasAboutMe) {
+            return false;
+        }
+
         return true;
     });
 

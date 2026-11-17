@@ -107,7 +107,33 @@ describe('Employees Listing API (GET /api/employees)', () => {
                 if (table === 'worker_profiles') {
                     return {
                         select: vi.fn().mockReturnValue({
-                            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+                            in: vi.fn().mockResolvedValue({
+                                data: [
+                                    {
+                                        user_id: 'worker_approved_with_dates',
+                                        trade: 'Electrical',
+                                        home_zip_code: '55044',
+                                        travel_radius_miles: 50,
+                                        earliest_start_time: '07:00',
+                                        latest_end_time: '17:00',
+                                        tools_equipment: 'Full electrician tool set',
+                                        languages: [{ name: 'English', proficiency: 'fluent' }],
+                                        skills: { holds_recommended_credentials: false, about_me: 'Experienced licensed electrician' },
+                                    },
+                                    {
+                                        user_id: 'worker_listed',
+                                        trade: 'Plumbing',
+                                        home_zip_code: '55044',
+                                        travel_radius_miles: 50,
+                                        earliest_start_time: '07:00',
+                                        latest_end_time: '17:00',
+                                        tools_equipment: 'Full plumber tool set',
+                                        languages: [{ name: 'English', proficiency: 'fluent' }],
+                                        skills: { holds_recommended_credentials: false, about_me: 'Master plumber with 10 years experience' },
+                                    },
+                                ],
+                                error: null,
+                            }),
                         }),
                     };
                 }
@@ -121,7 +147,27 @@ describe('Employees Listing API (GET /api/employees)', () => {
                 if (table === 'worker_roles') {
                     return {
                         select: vi.fn().mockReturnValue({
-                            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+                            in: vi.fn().mockResolvedValue({
+                                data: [
+                                    {
+                                        worker_id: 'worker_approved_with_dates',
+                                        role_type: 'primary',
+                                        years_of_experience: 5,
+                                        trades: { name: 'Electrical' },
+                                        roles: { name: 'Journeyman Electrician' },
+                                        worker_role_specialties: [],
+                                    },
+                                    {
+                                        worker_id: 'worker_listed',
+                                        role_type: 'primary',
+                                        years_of_experience: 8,
+                                        trades: { name: 'Plumbing' },
+                                        roles: { name: 'Master Plumber' },
+                                        worker_role_specialties: [],
+                                    },
+                                ],
+                                error: null,
+                            }),
                         }),
                     };
                 }

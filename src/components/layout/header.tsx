@@ -510,7 +510,7 @@ export function Header() {
         ) : (pathname === "/app/profile" || isPoliciesTab || isMarketplaceTab || isCompanyProfileTab) ? (
           <>
             {/* Submit / Resubmit for Approval — always shown to eligible workers; disabled until profile is complete */}
-            {pathname === "/app/profile" && isWorkerOnly && userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" && (
+            {pathname === "/app/profile" && isWorkerOnly && (userState !== "Profile_Complete" && userState !== "Listed" && userState !== "Pending_Review" && userState !== "Profile_Rejected" || (!isProfileComplete && (userState === "Profile_Complete" || userState === "Listed"))) && (
               <Button
                 size="sm"
                 disabled={isSubmittingApproval || !isProfileComplete}
