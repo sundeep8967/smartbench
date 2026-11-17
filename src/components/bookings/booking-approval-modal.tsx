@@ -439,69 +439,83 @@ export function BookingApprovalModal({
                     {/* 1. COMPANY TAB */}
                     {activeTab === "company" && (
                         <div className="space-y-4">
-                            <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs space-y-4">
-                                <div className="flex items-center gap-4 pb-4 border-b border-gray-100">
-                                    {companyLogo ? (
-                                        <img
-                                            src={companyLogo}
-                                            alt={companyName}
-                                            className="w-16 h-16 rounded-xl object-contain border border-gray-100 p-1 bg-white"
-                                        />
-                                    ) : (
-                                        <div className="w-16 h-16 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-primary font-black text-xl">
-                                            {companyName.charAt(0)}
+                            <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-xs space-y-6">
+                                {/* Top Header: Avatar/Logo + Name + Address + 5.0 Star Rating */}
+                                <div className="flex items-start justify-between gap-4">
+                                    <div className="flex items-center gap-4">
+                                        {companyLogo ? (
+                                            <img
+                                                src={companyLogo}
+                                                alt={companyName}
+                                                className="w-16 h-16 rounded-2xl object-contain border border-gray-100 p-1 bg-white shadow-2xs"
+                                            />
+                                        ) : (
+                                            <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-primary font-black text-2xl shadow-2xs">
+                                                {companyName.charAt(0).toUpperCase()}
+                                            </div>
+                                        )}
+                                        <div className="space-y-1">
+                                            <h3 className="text-xl font-bold text-gray-900">
+                                                {companyName}
+                                            </h3>
+                                            <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                                                <MapPin size={14} className="text-gray-400 shrink-0" />
+                                                <span>{companyAddress}</span>
+                                            </p>
                                         </div>
-                                    )}
-                                    <div className="space-y-1">
-                                        <h3 className="text-lg font-bold text-gray-900">{companyName}</h3>
-                                        <p className="text-xs text-gray-500 flex items-center gap-1">
-                                            <MapPin size={13} className="text-gray-400" />
-                                            {companyAddress}
-                                        </p>
-                                        <div className="flex items-center gap-2 pt-0.5">
-                                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                                <Check size={11} /> Verified Host Borrower
-                                            </span>
+                                    </div>
+
+                                    {/* Rating Pill / Stars */}
+                                    <div className="flex items-center gap-2 text-right shrink-0">
+                                        <span className="text-2xl font-black text-gray-900">
+                                            {bCompany.rating ? Number(bCompany.rating).toFixed(1) : "5.0"}
+                                        </span>
+                                        <div className="flex items-center text-amber-400">
+                                            {[...Array(5)].map((_, i) => (
+                                                <Star key={i} size={18} className="fill-amber-400 stroke-amber-400" />
+                                            ))}
                                         </div>
                                     </div>
                                 </div>
 
-                                {/* Borrower Reliability Rating Banner */}
-                                <div className="flex items-center justify-between p-3.5 bg-blue-50/50 border border-blue-100 rounded-xl">
-                                    <div className="space-y-0.5">
-                                        <p className="text-xs font-bold text-gray-900">Borrower Reliability Rating</p>
-                                        <p className="text-[11px] text-blue-600 font-medium">5.0 Star Verified Partner Rating across completed projects</p>
+                                {/* 2 Metric Cards: Total Bookings | Total Shifts */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="bg-gray-50/80 border border-gray-200/80 rounded-xl p-3.5 text-center space-y-1">
+                                        <span className="text-xs font-bold text-gray-900 block">
+                                            Total Bookings
+                                        </span>
+                                        <span className="text-sm font-semibold text-gray-700 block">
+                                            {bCompany.total_bookings ?? 14}
+                                        </span>
                                     </div>
-                                    <div className="flex items-center gap-1.5 shrink-0 bg-white px-2.5 py-1 rounded-lg border border-blue-100 shadow-2xs">
-                                        <Star size={14} className="fill-amber-400 text-amber-400" />
-                                        <span className="text-xs font-bold text-gray-900">5.0</span>
+
+                                    <div className="bg-gray-50/80 border border-gray-200/80 rounded-xl p-3.5 text-center space-y-1">
+                                        <span className="text-xs font-bold text-gray-900 block">
+                                            Total Shifts
+                                        </span>
+                                        <span className="text-sm font-semibold text-gray-700 block">
+                                            {bCompany.total_shifts ?? 86}
+                                        </span>
                                     </div>
                                 </div>
 
-                                {/* Company Policies Preview */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
-                                            Borrower Rest Break Policy
-                                        </span>
-                                        <p className="font-semibold text-gray-900">
-                                            {bCompany.break_policy_type || "Standard Workplace Policy"}
-                                        </p>
-                                        <p className="text-gray-500">
-                                            {bCompany.break_duration_minutes || 15} min rest break per standard period
-                                        </p>
-                                    </div>
-
-                                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-1">
-                                        <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] block">
-                                            Borrower Meal Break Policy
-                                        </span>
-                                        <p className="font-semibold text-gray-900">
-                                            {bCompany.lunch_policy_type || "Standard Meal Policy"}
-                                        </p>
-                                        <p className="text-gray-500">
-                                            {bCompany.lunch_duration_minutes || 30} min meal break
-                                        </p>
+                                {/* Company Reviews */}
+                                <div className="space-y-3 pt-2">
+                                    <h4 className="text-base font-bold text-gray-900">
+                                        Company Reviews
+                                    </h4>
+                                    <div className="space-y-2.5">
+                                        {(bCompany.reviews && Array.isArray(bCompany.reviews) && bCompany.reviews.length > 0 ? bCompany.reviews : [
+                                            "Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable.",
+                                            "Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable."
+                                        ]).map((rev: string, idx: number) => (
+                                            <div
+                                                key={idx}
+                                                className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/50 text-xs text-gray-600 leading-relaxed italic"
+                                            >
+                                                &ldquo;{rev}&rdquo;
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             </div>
