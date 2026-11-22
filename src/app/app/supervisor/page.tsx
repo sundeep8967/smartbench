@@ -133,17 +133,6 @@ export default async function SupervisorPage() {
             }
         }
 
-        // Extract only projects with active bookings in the next 12 hours
-        const activeProjectMap = new Map<string, { id: string; name: string }>();
-        jobsiteBookings.forEach((b: any) => {
-            if (isBookingActiveInNext12Hours(b, now)) {
-                if (b.project?.id && b.project?.name) {
-                    activeProjectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
-                }
-            }
-        });
-        const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-
         // Fetch safety orientation completions, worker on-site arrival check-ins ("I'm Here"), and early start requests
         const todayDateStr = new Date().toISOString().split('T')[0];
         const [safetyAgreements, workerCheckinAgreements, earlyStartAgreements] = await Promise.all([
@@ -170,6 +159,33 @@ export default async function SupervisorPage() {
             checkinMap.set(c.booking_id, c.timestamp);
         });
         const earlyStartSet = new Set(((earlyStartAgreements.data as any[]) || []).map((e: any) => e.booking_id));
+
+        // Extract only projects with active bookings in the next 12 hours (or active today / worker on site)
+        const activeProjectMap = new Map<string, { id: string; name: string }>();
+        jobsiteBookings.forEach((b: any) => {
+            const hasOnSiteCheckin = checkinMap.has(b.id);
+            const hasActiveOrTodayEntry = (jobsiteEntries || []).some(
+                e => e.booking_id === b.id && (e.status === 'Active' || e.clock_in)
+            );
+            const isToday = (b.start_date <= todayStr && b.end_date >= todayStr);
+
+            if (isBookingActiveInNext12Hours(b, now) || hasOnSiteCheckin || hasActiveOrTodayEntry || isToday) {
+                if (b.project?.id && b.project?.name) {
+                    activeProjectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+                }
+            }
+        });
+
+        // Fallback: If no project was matched by active window, include any project associated with today's jobsite bookings
+        if (activeProjectMap.size === 0) {
+            jobsiteBookings.forEach((b: any) => {
+                if (b.project?.id && b.project?.name) {
+                    activeProjectMap.set(b.project.id, { id: b.project.id, name: b.project.name });
+                }
+            });
+        }
+
+        const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
         // Map each booking to a SupervisorJobsiteWorker row
         const supervisorWorkers: SupervisorJobsiteWorker[] = (jobsiteBookings as any[]).map((b: any) => {

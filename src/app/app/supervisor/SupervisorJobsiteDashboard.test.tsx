@@ -151,4 +151,73 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
             expect(global.fetch).toHaveBeenCalledWith('/api/supervisor/checkout', expect.any(Object));
         });
     });
+
+    it('counts worker marked On Site Early as Currently On-Site and NOT Awaiting Arrival', () => {
+        const mockWorkerOnSiteEarly: any = {
+            bookingId: 'b-1',
+            workerId: 'w-1',
+            workerName: 'Jon Wegier',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            status: 'Not_Clocked_In',
+            workerCheckedInOnSite: true,
+            workerCheckedInAt: new Date().toISOString(),
+        };
+
+        const mockWorkerAwaiting: any = {
+            bookingId: 'b-2',
+            workerId: 'w-2',
+            workerName: 'Jane Smith',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            status: 'Not_Clocked_In',
+            workerCheckedInOnSite: false,
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockWorkerOnSiteEarly, mockWorkerAwaiting]}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={false}
+                companyName="Hello Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        // Header quick stats:
+        // Currently On-Site: 1 (Jon Wegier is on site early)
+        // Awaiting Arrival: 1 (Jane Smith has not checked in)
+        // Total Workers: 2
+        const onSiteElement = screen.getByText('Currently On-Site').nextElementSibling;
+        const awaitingElement = screen.getByText('Awaiting Arrival').nextElementSibling;
+
+        expect(onSiteElement?.textContent).toBe('1');
+        expect(awaitingElement?.textContent).toBe('1');
+    });
+
+    it('falls back to worker project when projects prop is empty', () => {
+        const mockWorker: any = {
+            bookingId: 'b-1',
+            workerId: 'w-1',
+            workerName: 'Jon Wegier',
+            projectName: 'House Remodel',
+            projectId: 'proj-fallback-123',
+            status: 'Not_Clocked_In',
+            workerCheckedInOnSite: true,
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockWorker]}
+                projects={[]}
+                supervisorOnSite={false}
+                companyName="Hello Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        // The dropdown should display the fallback project name from the worker
+        expect(screen.getAllByText('House Remodel').length).toBeGreaterThanOrEqual(1);
+        expect(screen.queryByText('No Active Projects')).not.toBeInTheDocument();
+    });
 });
