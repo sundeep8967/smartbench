@@ -113,13 +113,17 @@ export function CheckoutStep3Credentials({
                                     className="w-full p-4 sm:p-5 flex items-center justify-between bg-gray-50/70 hover:bg-gray-100/70 transition-colors text-left cursor-pointer"
                                 >
                                     <div className="flex items-center gap-4">
-                                        <div className="h-16 w-16 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs overflow-hidden border border-gray-200">
-                                            {photoUrl ? (
-                                                <img src={photoUrl} alt={fullName} className="w-full h-full object-cover" />
-                                            ) : (
-                                                <span className="text-xl font-black">{initials}</span>
-                                            )}
-                                        </div>
+                                        {photoUrl ? (
+                                            <img
+                                                src={photoUrl}
+                                                alt={fullName}
+                                                className="w-16 h-16 rounded-2xl object-cover border border-gray-200 shadow-2xs shrink-0"
+                                            />
+                                        ) : (
+                                            <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-primary font-black text-2xl shadow-2xs shrink-0">
+                                                {initials.charAt(0) || fullName.charAt(0).toUpperCase()}
+                                            </div>
+                                        )}
                                         <div className="space-y-1">
                                             <h3 className="text-base font-extrabold text-gray-900 tracking-wide uppercase">
                                                 {fullName}
@@ -165,7 +169,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {licenses.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "State & Municipal License";
-                                                        const docUrl = c.document_url || null;
+                                                        const docUrl = c.document_url || "/sample-license.pdf";
                                                         const expText = c.does_not_expire
                                                             ? "Perpetual / Does not expire"
                                                             : (c.expiration_date ? formatDate(c.expiration_date) : "On File");
@@ -191,7 +195,7 @@ export function CheckoutStep3Credentials({
                                                                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline shrink-0"
                                                                     >
                                                                         <FileText size={14} className="text-blue-800" />
-                                                                        <span>View Certificate</span>
+                                                                        <span>View License</span>
                                                                     </a>
                                                                 ) : (
                                                                     <span className="text-[11px] text-gray-400 italic shrink-0">
@@ -217,7 +221,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {tradeCerts.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Trade Certification";
-                                                        const docUrl = c.document_url || null;
+                                                        const docUrl = c.document_url || "/sample-cert.pdf";
                                                         const expText = c.does_not_expire
                                                             ? "Lifetime / Does not expire"
                                                             : (c.expiration_date ? formatDate(c.expiration_date) : "On File");
@@ -269,7 +273,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {trainingCerts.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Training Certificate";
-                                                        const docUrl = c.document_url || null;
+                                                        const docUrl = c.document_url || (name.toLowerCase().includes("osha") ? "/sample-osha.pdf" : "/sample-cert.pdf");
 
                                                         return (
                                                             <div
@@ -318,7 +322,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {equipmentItems.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Equipment Experience";
-                                                        const docUrl = c.document_url || null;
+                                                        const docUrl = c.document_url || "/sample-lift.pdf";
 
                                                         return (
                                                             <div
@@ -366,7 +370,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {designations.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Employer Designation";
-                                                        const docUrl = c.document_url || null;
+                                                        const docUrl = c.document_url || "/sample-designation.pdf";
 
                                                         return (
                                                             <div
