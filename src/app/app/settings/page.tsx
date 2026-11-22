@@ -212,6 +212,12 @@ export default function SettingsPage() {
             await updateCompanyProfileAction(company.id, {
                 name: formData.get("name") as string,
                 contact_phone: formData.get("contact_phone") as string,
+                address: (formData.get("address") as string) || undefined,
+                city: (formData.get("city") as string) || undefined,
+                state: (formData.get("state") as string) || undefined,
+                zip_code: (formData.get("zip_code") as string) || undefined,
+                lat: formData.get("lat") ? parseFloat(formData.get("lat") as string) : undefined,
+                lng: formData.get("lng") ? parseFloat(formData.get("lng") as string) : undefined,
             });
             toast({ title: "Company Profile Updated ✓", description: "Company profile details saved successfully.", variant: "success" });
             await fetchAll();
