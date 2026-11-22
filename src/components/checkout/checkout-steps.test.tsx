@@ -7,6 +7,7 @@ import { CheckoutStep2Insurance } from "./checkout-step-2-insurance";
 import { CheckoutStep3Credentials } from "./checkout-step-3-credentials";
 import { CheckoutStep4LegalPayment } from "./checkout-step-4-legal-payment";
 import { CheckoutStep5Success } from "./checkout-step-5-success";
+import { CheckoutStep6Cancellation } from "./checkout-step-6-cancellation";
 import { CheckoutOrderSummary } from "./checkout-order-summary";
 import { CheckoutProgressBar } from "./checkout-progress-bar";
 
@@ -354,6 +355,94 @@ describe("Checkout Steps Layout Spacing", () => {
 
         // Notice banner MUST be present
         expect(screen.getByText(/Competent Person designations are employer-specific \(OSHA 1926.32\)/i)).toBeInTheDocument();
+    });
+
+    it("Step 6 (Cancellation): verifies recall notice visibility, split standard/late alerts, and weather dependent conditions", () => {
+        // Scenario 1: Standard (Short-Term) Booking WITHOUT weather dependency
+        const standardCart = [
+            {
+                id: "item-standard",
+                booking_type: "Short-Term",
+                weather_dependent: false,
+                lender_company: {
+                    id: "lender-1",
+                    name: "Hello Construction",
+                    cancellation_tier_name: "Level 2 (Standard - 100% <12h)",
+                    cancellation_tier_id: "tier_level_2",
+                    min_notice_hours: 24,
+                },
+            },
+        ];
+
+        const { unmount } = render(
+            <CheckoutStep6Cancellation
+                cartItems={standardCart}
+                cancellationAgreed={false}
+                onToggleAgreement={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Header check: Subtitle should be gone
+        expect(screen.getByRole("heading", { name: /^Cancellation Policy$/i })).toBeInTheDocument();
+        expect(screen.queryByText(/Carefully review the cancellation terms/i)).not.toBeInTheDocument();
+
+        // Cancellation policy name check
+        expect(screen.getByText(/CANCELLATION POLICY FOR THIS BOOKING:/i)).toBeInTheDocument();
+        expect(screen.getByText("Level 2 (Standard - 100% <12h)")).toBeInTheDocument();
+        expect(screen.queryByText(/Selected Policy Tier:/i)).not.toBeInTheDocument();
+
+        // Recall notice MUST NOT be shown for standard booking
+        expect(screen.queryByText(/Minimum Recall Notice:/i)).not.toBeInTheDocument();
+
+        // Fee schedule heading check
+        expect(screen.getByText("CANCELLATION FEE SCHEDULE FOR THIS BOOKING")).toBeInTheDocument();
+
+        // Both Standard and Late Cancellation alerts must exist
+        expect(screen.getByText("Standard Cancellations")).toBeInTheDocument();
+        expect(screen.getByText("Late Cancellations")).toBeInTheDocument();
+        expect(screen.queryByText("Standard Notice Rules")).not.toBeInTheDocument();
+
+        // Weather waiver alert must NOT be present since not weather dependent
+        expect(screen.queryByText(/Weather Dependent Booking Conditions/i)).not.toBeInTheDocument();
+
+        unmount();
+
+        // Scenario 2: Ongoing (Long-Term) Booking WITH Weather Dependency
+        const ongoingWeatherCart = [
+            {
+                id: "item-ongoing-weather",
+                booking_type: "Long-Term",
+                weather_dependent: true,
+                weather_condition: "Active Rain or Snow; Feels-Like Temp (Below 20°F)",
+                lender_company: {
+                    id: "lender-1",
+                    name: "Hello Construction",
+                    cancellation_tier_name: "Level 2 (Standard - 100% <12h)",
+                    cancellation_tier_id: "tier_level_2",
+                    min_notice_hours: 24,
+                    long_term_recall_notice_days: 3,
+                },
+            },
+        ];
+
+        render(
+            <CheckoutStep6Cancellation
+                cartItems={ongoingWeatherCart}
+                cancellationAgreed={false}
+                onToggleAgreement={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Recall notice MUST appear for ongoing booking
+        expect(screen.getByText(/Minimum Recall Notice: 72 Hours \(3 Days\)/i)).toBeInTheDocument();
+
+        // Weather alert MUST appear with specific conditions
+        expect(screen.getByText("Weather Dependent Booking Conditions")).toBeInTheDocument();
+        expect(screen.getByText("Active Rain or Snow; Feels-Like Temp (Below 20°F)")).toBeInTheDocument();
     });
 
     it("Step 4 (Legal & Payment): renders heading with flex flex-col gap-6 standard spacing container", () => {
