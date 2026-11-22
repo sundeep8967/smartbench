@@ -197,26 +197,45 @@ export function SupervisorJobsiteDashboard({
     const [endShiftBooking, setEndShiftBooking] = useState<any | null>(null);
 
     // Build project options from projects (filtered to active bookings in the next 12 hours)
+    // with fallback to projects present on the assigned workers today
     const projectOptions = useMemo(() => {
         const map = new Map<string, string>();
         (projects || []).forEach(p => {
             if (p?.id && p?.name) map.set(p.id, p.name);
         });
+
+        // Fallback: If projects array is empty but workers exist, extract unique projects from workers
+        if (map.size === 0 && workers && workers.length > 0) {
+            workers.forEach(w => {
+                const pid = w.projectId || w.booking?.project_id || w.booking?.project?.id;
+                const pname = w.projectName || w.booking?.project?.name;
+                if (pid && pname) {
+                    map.set(pid, pname);
+                }
+            });
+        }
+
         return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-    }, [projects]);
+    }, [projects, workers]);
 
     // Project Picker filter state: 'all' or specific project_id
     const [selectedProjectId, setSelectedProjectId] = useState<string>(() => {
-        return projects.length === 1 ? projects[0].id : "all";
+        if (projects.length === 1) return projects[0].id;
+        if (projects.length === 0 && workers && workers.length > 0) {
+            const firstWorkerPid = workers[0]?.projectId || workers[0]?.booking?.project_id || workers[0]?.booking?.project?.id;
+            const uniqueWorkerPids = new Set(workers.map(w => w.projectId || w.booking?.project_id || w.booking?.project?.id).filter(Boolean));
+            if (uniqueWorkerPids.size === 1 && firstWorkerPid) return firstWorkerPid;
+        }
+        return "all";
     });
 
     useEffect(() => {
-        if (projects.length === 1 && selectedProjectId === "all") {
-            setSelectedProjectId(projects[0].id);
-        } else if (selectedProjectId !== "all" && !projects.some(p => p.id === selectedProjectId)) {
-            setSelectedProjectId(projects.length === 1 ? projects[0].id : "all");
+        if (projectOptions.length === 1 && selectedProjectId === "all") {
+            setSelectedProjectId(projectOptions[0].id);
+        } else if (selectedProjectId !== "all" && !projectOptions.some(p => p.id === selectedProjectId)) {
+            setSelectedProjectId(projectOptions.length === 1 ? projectOptions[0].id : "all");
         }
-    }, [projects, selectedProjectId]);
+    }, [projectOptions, selectedProjectId]);
 
     const selectedProjectName = useMemo(() => {
         if (projectOptions.length === 0) return "No Active Projects";
@@ -554,7 +573,16 @@ export function SupervisorJobsiteDashboard({
         return workerProjId === selectedProjectId || workerProjName === selectedProjectId;
     });
 
-    const clockedInCount = filteredWorkers.filter(w => w.status === 'Clocked_In' || w.status === 'On_Break' || w.status === 'Traveling').length;
+    const currentlyOnSiteCount = filteredWorkers.filter(w =>
+        w.status === 'Clocked_In' ||
+        w.status === 'On_Break' ||
+        w.status === 'Traveling' ||
+        (w.status === 'Not_Clocked_In' && w.workerCheckedInOnSite)
+    ).length;
+
+    const awaitingArrivalCount = filteredWorkers.filter(w =>
+        w.status === 'Not_Clocked_In' && !w.workerCheckedInOnSite
+    ).length;
 
     return (
         <div className="space-y-6">
@@ -678,11 +706,11 @@ export function SupervisorJobsiteDashboard({
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Currently On-Site</p>
-                        <p className="text-xl font-bold text-emerald-400 mt-0.5">{clockedInCount}</p>
+                        <p className="text-xl font-bold text-emerald-400 mt-0.5">{currentlyOnSiteCount}</p>
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Awaiting Arrival</p>
-                        <p className="text-xl font-bold text-amber-400 mt-0.5">{filteredWorkers.filter(w => w.status === 'Not_Clocked_In').length}</p>
+                        <p className="text-xl font-bold text-amber-400 mt-0.5">{awaitingArrivalCount}</p>
                     </div>
                     <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-800">
                         <p className="text-[11px] font-medium text-slate-400">Supervisor Presence</p>
