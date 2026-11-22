@@ -258,8 +258,65 @@ describe("Checkout Steps Layout Spacing", () => {
         // Must NOT show the old hardcoded plumber license
         expect(screen.queryByText("State Journeyman Plumber License (MN/WI)")).not.toBeInTheDocument();
 
+        // Check links: License should have "View License" and Training Cert should have "View Certificate"
+        expect(screen.getByRole("link", { name: /View License/i })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: /View Certificate/i })).toBeInTheDocument();
+        expect(screen.queryByText(/Digital record on file/i)).not.toBeInTheDocument();
+
         // Since worker has NO employer designation, the notice MUST NOT appear
         expect(screen.queryByText(/Competent Person designations are employer-specific/i)).not.toBeInTheDocument();
+    });
+
+    it("Step 3 (Credentials): falls back to sample PDFs and 'View License'/'View Certificate' when document_url is missing", () => {
+        const workerWithoutDocs = [
+            {
+                id: "item-no-docs",
+                employee_user: { full_name: "Jon Wegier" },
+                lender_company: { name: "Hello Construction" },
+                role_title: "HVAC Journeyman",
+                employee_profile: { years_of_experience: 5 },
+                certifications: [
+                    {
+                        id: "c-lic-null",
+                        name: "State Mechanical License",
+                        credential_type: "license",
+                        cert_number: "MN-abc123",
+                        document_url: null,
+                    },
+                    {
+                        id: "c-osha-null",
+                        name: "OSHA 30",
+                        credential_type: "training_cert",
+                        cert_number: "OSHA-13579",
+                        document_url: null,
+                    },
+                ],
+            },
+        ];
+
+        render(
+            <CheckoutStep3Credentials
+                cartItems={workerWithoutDocs}
+                credsApproved={false}
+                onToggleApproval={vi.fn()}
+                onNext={vi.fn()}
+                onBack={vi.fn()}
+            />
+        );
+
+        // Header and avatar check
+        expect(screen.getByText(/JON WEGIER/i)).toBeInTheDocument();
+
+        // License link fallback
+        const licenseLink = screen.getByRole("link", { name: /View License/i });
+        expect(licenseLink).toHaveAttribute("href", "/sample-license.pdf");
+
+        // OSHA certificate link fallback
+        const certLink = screen.getByRole("link", { name: /View Certificate/i });
+        expect(certLink).toHaveAttribute("href", "/sample-osha.pdf");
+
+        // "Digital record on file" should NOT appear
+        expect(screen.queryByText(/Digital record on file/i)).not.toBeInTheDocument();
     });
 
     it("Step 3 (Credentials): renders employer designation notice only when designation exists", () => {
