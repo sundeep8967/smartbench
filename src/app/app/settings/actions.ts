@@ -759,6 +759,12 @@ export async function updateCompanyProfileAction(companyId: string, data: {
     name?: string;
     website?: string;
     contact_phone?: string;
+    address?: string;
+    city?: string;
+    state?: string;
+    zip_code?: string;
+    lat?: number | null;
+    lng?: number | null;
     minimum_shift_length_hours?: number;
     logo_url?: string | null;
 }) {
@@ -800,6 +806,12 @@ export async function updateCompanyProfileAction(companyId: string, data: {
         }
     }
     if (data.contact_phone !== undefined) updates.contact_phone = data.contact_phone;
+    if (data.address !== undefined) updates.address = data.address;
+    if (data.city !== undefined) updates.city = data.city;
+    if (data.state !== undefined) updates.state = data.state;
+    if (data.zip_code !== undefined) updates.zip_code = data.zip_code;
+    if (data.lat !== undefined) updates.lat = data.lat;
+    if (data.lng !== undefined) updates.lng = data.lng;
     if (data.minimum_shift_length_hours !== undefined) updates.minimum_shift_length_hours = data.minimum_shift_length_hours;
     if (data.logo_url !== undefined) updates.logo_url = data.logo_url;
 

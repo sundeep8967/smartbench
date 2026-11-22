@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Building2, Check, AlertTriangle, Clock, Loader2, Upload, Trash2, Lock } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { DeleteAccountModal } from "./delete-account-modal";
+import { AddressInput, AddressComponents } from "@/components/ui/address-input";
 
 interface CompanyProfileTabProps {
     company: any;
@@ -39,12 +40,24 @@ export function CompanyProfileTab({
         name: company?.name || "",
         website: company?.website || "",
         contact_phone: company?.contact_phone || "",
+        address: company?.address || "",
+        city: company?.city || "",
+        state: company?.state || "",
+        zip_code: company?.zip_code || "",
+        lat: company?.lat ?? null,
+        lng: company?.lng ?? null,
     });
 
     const [baselineData, setBaselineData] = useState({
         name: company?.name || "",
         website: company?.website || "",
         contact_phone: company?.contact_phone || "",
+        address: company?.address || "",
+        city: company?.city || "",
+        state: company?.state || "",
+        zip_code: company?.zip_code || "",
+        lat: company?.lat ?? null,
+        lng: company?.lng ?? null,
     });
 
     const hasInitializedRef = useRef(false);
@@ -62,6 +75,12 @@ export function CompanyProfileTab({
                 name: company?.name || "",
                 website: company?.website || "",
                 contact_phone: company?.contact_phone || "",
+                address: company?.address || "",
+                city: company?.city || "",
+                state: company?.state || "",
+                zip_code: company?.zip_code || "",
+                lat: company?.lat ?? null,
+                lng: company?.lng ?? null,
             };
             if (!hasInitializedRef.current) {
                 hasInitializedRef.current = true;
@@ -71,13 +90,17 @@ export function CompanyProfileTab({
                 setBaselineData(nextData);
             }
         }
-    }, [company?.id, company?.updated_at, company?.name, company?.website, company?.contact_phone]);
+    }, [company?.id, company?.updated_at, company?.name, company?.website, company?.contact_phone, company?.address, company?.city, company?.state, company?.zip_code]);
 
     // Compute dirty state
     const isDirty = (
         formData.name !== baselineData.name ||
         formData.website !== baselineData.website ||
-        formData.contact_phone !== baselineData.contact_phone
+        formData.contact_phone !== baselineData.contact_phone ||
+        formData.address !== baselineData.address ||
+        formData.city !== baselineData.city ||
+        formData.state !== baselineData.state ||
+        formData.zip_code !== baselineData.zip_code
     );
 
     // Dispatch dirty status to global header Save button
@@ -116,8 +139,20 @@ export function CompanyProfileTab({
         return () => window.removeEventListener("triggerProfileSave", handleTrigger);
     }, []);
 
-    const handleFieldChange = (field: "name" | "website" | "contact_phone", value: string) => {
+    const handleFieldChange = (field: "name" | "website" | "contact_phone" | "address", value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleAddressChange = (formatted: string, components?: AddressComponents) => {
+        setFormData(prev => ({
+            ...prev,
+            address: components?.formattedAddress || formatted,
+            city: components?.city || prev.city,
+            state: components?.state || prev.state,
+            zip_code: components?.zipCode || prev.zip_code,
+            lat: components?.lat ?? prev.lat,
+            lng: components?.lng ?? prev.lng,
+        }));
     };
 
     const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -318,6 +353,20 @@ export function CompanyProfileTab({
                                     onChange={(e) => handleFieldChange("contact_phone", e.target.value)}
                                     className="w-full px-3 py-2 border border-table-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-sm" 
                                 />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-text-secondary mb-1">Company Address</label>
+                                <AddressInput
+                                    value={formData.address}
+                                    onChange={handleAddressChange}
+                                    placeholder="Search company address"
+                                />
+                                <input type="hidden" name="address" value={formData.address} />
+                                <input type="hidden" name="city" value={formData.city} />
+                                <input type="hidden" name="state" value={formData.state} />
+                                <input type="hidden" name="zip_code" value={formData.zip_code} />
+                                <input type="hidden" name="lat" value={formData.lat != null ? String(formData.lat) : ""} />
+                                <input type="hidden" name="lng" value={formData.lng != null ? String(formData.lng) : ""} />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-text-secondary mb-1">Website</label>

@@ -16,12 +16,26 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
         const comp = item.lender_company || item.company || {};
         const compId = comp.id || item.lender_company_id || "default_lender";
         if (!companiesMap.has(compId)) {
-            // Build full address string if available
-            const cityStateZip = [comp.city, comp.state].filter(Boolean).join(", ") + (comp.zip_code || comp.zip ? ` ${comp.zip_code || comp.zip}` : "");
-            const formattedAddress = [comp.address, cityStateZip.trim()].filter(Boolean).join(", ") ||
-                [comp.address, comp.city, comp.state, comp.zip_code || comp.zip].filter(Boolean).join(", ") ||
-                comp.address ||
-                "Address on file";
+            // Build full address string cleanly without duplicates
+            let formattedAddress = "Address on file";
+            const street = (comp.address || "").trim();
+            const city = (comp.city || "").trim();
+            const state = (comp.state || "").trim();
+            const zip = (comp.zip_code || comp.zip || "").trim();
+            const cityStateZip = [city, state].filter(Boolean).join(", ") + (zip ? ` ${zip}` : "");
+
+            if (street) {
+                // If street address already contains city/state/zip, use it directly to avoid duplicate suffixes
+                if (city && street.toLowerCase().includes(city.toLowerCase())) {
+                    formattedAddress = street;
+                } else if (cityStateZip) {
+                    formattedAddress = `${street}, ${cityStateZip}`;
+                } else {
+                    formattedAddress = street;
+                }
+            } else if (cityStateZip) {
+                formattedAddress = cityStateZip;
+            }
 
             companiesMap.set(compId, {
                 id: compId,
