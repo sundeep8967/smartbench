@@ -103,6 +103,71 @@ export async function deleteEmployeeAction(userId: string) {
             .eq('company_id', member.company_id)
     ]);
 
+    // 6. If the user has no remaining company memberships and no booking history,
+    // clean up their orphaned user account so they do not linger as "Unassigned" in Super Admin > Users.
+    const { count: remainingMemberships } = await adminSupabase
+        .from('company_members')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId);
+
+    if ((remainingMemberships ?? 0) === 0) {
+        const { count: bookingCount } = await adminSupabase
+            .from('bookings')
+            .select('id', { count: 'exact', head: true })
+            .or(`worker_id.eq.${userId},cancelled_by.eq.${userId},primary_site_contact_id.eq.${userId}`);
+
+        if ((bookingCount ?? 0) === 0) {
+            try {
+                const { data: workerRoles } = await adminSupabase
+                    .from('worker_roles')
+                    .select('id')
+                    .eq('worker_id', userId);
+                const roleIds = (workerRoles || []).map((r: any) => r.id);
+                if (roleIds.length > 0) {
+                    await adminSupabase
+                        .from('worker_role_specialties')
+                        .delete()
+                        .in('worker_role_id', roleIds);
+                }
+
+                await Promise.all([
+                    adminSupabase.from('worker_roles').delete().eq('worker_id', userId),
+                    adminSupabase.from('worker_certifications').delete().eq('worker_id', userId),
+                    adminSupabase.from('worker_profiles').delete().eq('user_id', userId),
+                    adminSupabase.from('worker_rates').delete().eq('worker_id', userId),
+                    adminSupabase.from('worker_availability').delete().eq('worker_id', userId),
+                    adminSupabase.from('user_preferences').delete().eq('user_id', userId),
+                    adminSupabase.from('user_agreements').delete().eq('user_id', userId),
+                    adminSupabase.from('onboarding_sessions').delete().eq('user_id', userId),
+                    adminSupabase.from('favorites').delete().eq('user_id', userId),
+                    adminSupabase.from('favorites').delete().eq('worker_id', userId),
+                    adminSupabase.from('cart_items').delete().eq('worker_id', userId),
+                    adminSupabase.from('notifications').delete().eq('user_id', userId),
+                    adminSupabase.from('direct_messages').delete().eq('sender_user_id', userId),
+                    adminSupabase.from('direct_messages').delete().eq('worker_id', userId),
+                    ...(userEmail ? [
+                        adminSupabase.from('company_invitations').delete().ilike('email', userEmail.trim())
+                    ] : [])
+                ]);
+
+                const { error: pubDelErr } = await adminSupabase
+                    .from('users')
+                    .delete()
+                    .eq('id', userId);
+
+                if (!pubDelErr) {
+                    await adminSupabase.auth.admin.deleteUser(userId).catch((authErr) => {
+                        console.warn("[deleteEmployeeAction] Auth user cleanup warning:", authErr);
+                    });
+                } else {
+                    console.warn("[deleteEmployeeAction] Public user cleanup skipped:", pubDelErr.message);
+                }
+            } catch (cleanupErr) {
+                console.warn("[deleteEmployeeAction] Orphaned user cleanup warning:", cleanupErr);
+            }
+        }
+    }
+
     return { success: true };
     } catch (error: any) {
         console.error("deleteEmployeeAction error:", error);
@@ -151,7 +216,7 @@ export async function resendInviteAction(inviteId: string) {
         // Verify company relation and admin role
         const { data: member } = await supabase
             .from('company_members')
-            .select('company_id, roles, companies(name)')
+            .select('company_id, roles, companies!company_members_company_id_fkey(name)')
             .eq('user_id', user.id)
             .eq('company_id', inviteCompanyId)
             .eq('status', 'Active')
@@ -161,7 +226,7 @@ export async function resendInviteAction(inviteId: string) {
 
         // Check Role
         const roles = (member.roles as string[]).map(r => r.toLowerCase());
-        if (!roles.includes('admin') && !roles.includes('manager')) {
+        if (!roles.includes('admin') && !roles.includes('manager') && !roles.includes('superadmin')) {
             throw new Error("You must be an admin or manager to manage invites.");
         }
         
@@ -228,7 +293,7 @@ export async function deleteInviteAction(inviteId: string) {
         // Verify company relation and admin/superadmin role
         const { data: allUserMemberships } = await supabase
             .from('company_members')
-            .select('company_id, roles, companies(name)')
+            .select('company_id, roles, companies!company_members_company_id_fkey(name)')
             .eq('user_id', user.id)
             .eq('status', 'Active');
 
