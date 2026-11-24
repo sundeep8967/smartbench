@@ -301,13 +301,15 @@ export async function GET(request: NextRequest) {
 
         const pastDate = checkDates.find((d: string) => d && d < todayStrInLenderTz);
         if (pastDate) {
+            const [yyyy, mm, dd] = pastDate.split('-');
+            const formattedPastDate = yyyy && mm && dd ? `${mm}-${dd}-${yyyy.slice(-2)}` : pastDate;
             invalidItems.push({
                 id: item.id,
                 worker_id: item.worker_id,
                 worker_name: workerName,
-                reason: `Selected date ${pastDate} is in the past.`,
+                reason: `The selected shift on ${formattedPastDate} is in the past.`,
             });
-            errors.push(`${workerName}: Selected date ${pastDate} has already passed. Please update your booking dates.`);
+            errors.push(`${workerName}: Selected date ${formattedPastDate} has already passed. Please update your booking dates.`);
             continue;
         }
 
