@@ -27,8 +27,7 @@ import {
     LogOut,
     ChevronDown,
     X,
-    FileText,
-    UserX
+    FileText
 } from "lucide-react";
 import { InviteEmployeeDialog } from "@/components/employees/invite-employee-dialog";
 import { BulkInviteEmployeeDialog } from "@/components/employees/bulk-invite-employee-dialog";
@@ -43,7 +42,7 @@ import { ResendInviteButton } from "@/components/employees/resend-invite-button"
 import { DeleteInviteButton } from "@/components/employees/delete-invite-button";
 import { useSWRConfig } from "swr";
 import { BulkDeleteEmployeesDialog } from "@/components/employees/bulk-delete-employees-dialog";
-import { deleteEmployeeAction, hardPurgeEmployeeAccountAction } from "@/app/app/employees/actions";
+import { deleteEmployeeAction } from "@/app/app/employees/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/lib/contexts/AuthContext";
 
@@ -94,7 +93,6 @@ export default function EmployeesPage() {
     const [selectedEmployees, setSelectedEmployees] = useState<Set<string>>(new Set());
     const [selectionMode, setSelectionMode] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [purgingEmployeeId, setPurgingEmployeeId] = useState<string | null>(null);
     const pressTimer = useRef<NodeJS.Timeout | null>(null);
     const isLongPressTriggered = useRef(false);
     const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
@@ -216,33 +214,6 @@ export default function EmployeesPage() {
             toast({ title: "Error", description: err.message || "Could not return profile.", variant: "destructive" });
         } finally {
             setRejectSubmitting(false);
-        }
-    };
-
-    const handleHardPurge = async (employeeId: string, employeeName: string) => {
-        const confirmed = confirm(
-            `⚠️ PERMANENT PURGE (Super Admin Only)\n\nAre you sure you want to completely delete the account of "${employeeName}"?\n\n- All database records (profile, roles, rates, etc.) will be permanently wiped.\n- Their Google login identity will be removed from Supabase Auth.\n- The email address will be released so they can re-register as a brand-new user for testing.\n\nThis action cannot be undone.`
-        );
-        if (!confirmed) return;
-
-        setPurgingEmployeeId(employeeId);
-        try {
-            const res = await hardPurgeEmployeeAccountAction(employeeId);
-            if (res && res.error) throw new Error(res.error);
-            toast({
-                title: "Account Permanently Purged",
-                description: `${employeeName}'s account and auth identity have been deleted.`,
-                variant: "success",
-            });
-            mutate("/api/employees");
-        } catch (err: any) {
-            toast({
-                title: "Cannot Purge Account",
-                description: err.message || "Failed to purge account",
-                variant: "destructive",
-            });
-        } finally {
-            setPurgingEmployeeId(null);
         }
     };
 
@@ -454,23 +425,6 @@ export default function EmployeesPage() {
                                                             </DropdownMenuItem>
                                                         }
                                                     />
-                                                )}
-                                                {isSuperAdmin && employee.user_id !== user?.id && (
-                                                    <DropdownMenuItem
-                                                        onSelect={(e) => {
-                                                            e.preventDefault();
-                                                            handleHardPurge(employee.user_id, employee.name);
-                                                        }}
-                                                        disabled={purgingEmployeeId === employee.user_id}
-                                                        className="text-red-600 focus:text-red-600 focus:bg-red-50 cursor-pointer font-medium"
-                                                    >
-                                                        {purgingEmployeeId === employee.user_id ? (
-                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin text-red-600" />
-                                                        ) : (
-                                                            <UserX className="mr-2 h-4 w-4 text-red-600" />
-                                                        )}
-                                                        Delete Account (Purge)
-                                                    </DropdownMenuItem>
                                                 )}
                                             </>
                                         )}
@@ -926,23 +880,6 @@ export default function EmployeesPage() {
                                                                             </DropdownMenuItem>
                                                                         }
                                                                     />
-                                                                )}
-                                                                {isSuperAdmin && employee.user_id !== user?.id && (
-                                                                    <DropdownMenuItem
-                                                                        onSelect={(e) => {
-                                                                            e.preventDefault();
-                                                                            handleHardPurge(employee.user_id, employee.name);
-                                                                        }}
-                                                                        disabled={purgingEmployeeId === employee.user_id}
-                                                                        className="text-red-600 focus:text-red-600 focus:bg-red-50 cursor-pointer font-medium"
-                                                                    >
-                                                                        {purgingEmployeeId === employee.user_id ? (
-                                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin text-red-600" />
-                                                                        ) : (
-                                                                            <UserX className="mr-2 h-4 w-4 text-red-600" />
-                                                                        )}
-                                                                        Delete Account (Purge)
-                                                                    </DropdownMenuItem>
                                                                 )}
                                                             </>
                                                         )}

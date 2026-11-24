@@ -40,11 +40,11 @@ export function CartValidationDialog({
                     <div className="flex items-center gap-2 text-amber-600 mb-1">
                         <AlertTriangle className="h-5 w-5" />
                         <DialogTitle className="text-base font-bold text-gray-900">
-                            Worker or Company Unavailable
+                            Worker(s) Unavailable
                         </DialogTitle>
                     </div>
                     <DialogDescription className="text-xs text-gray-600">
-                        Before proceeding to checkout, we verified your cart items against our live database. Some items are no longer available for booking:
+                        Before proceeding to checkout, we verified the worker(s) in your cart. The following worker(s) are no longer available:
                     </DialogDescription>
                 </DialogHeader>
 

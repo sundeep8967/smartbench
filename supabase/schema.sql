@@ -1621,6 +1621,7 @@ CREATE INDEX IF NOT EXISTS idx_user_agreements_user_id ON public.user_agreements
 CREATE INDEX IF NOT EXISTS idx_user_preferences_user_id ON public.user_preferences USING btree (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_users_email ON public.users USING btree (email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON public.users (LOWER(TRIM(email)));
 CREATE INDEX IF NOT EXISTS idx_users_firebase_uid ON public.users USING btree (firebase_uid);
 CREATE INDEX IF NOT EXISTS idx_users_mobile_number ON public.users USING btree (mobile_number);
 CREATE INDEX IF NOT EXISTS idx_users_user_state ON public.users USING btree (user_state);
