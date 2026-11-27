@@ -36,7 +36,25 @@ export async function timeClockAction(
 
     switch (action) {
         case 'clock_in': {
-            if (!photoUrl) throw new Error("A project photo is required to clock in.");
+            // Allow clock-in without a new photo if the worker already checked in on-site ("I'm Here")
+            let effectivePhotoUrl = photoUrl;
+            if (!effectivePhotoUrl) {
+                const { data: checkedInBooking } = await (supabase
+                    .from('bookings') as any)
+                    .select('id, worker_checked_in, worker_checked_in_photo_url')
+                    .eq('worker_id', user.id)
+                    .eq('worker_checked_in', true)
+                    .in('status', ['Confirmed', 'Active'])
+                    .order('start_date', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+
+                if (checkedInBooking?.worker_checked_in) {
+                    effectivePhotoUrl = checkedInBooking.worker_checked_in_photo_url || 'on_site_checkin_verified';
+                } else {
+                    throw new Error("A project photo is required to clock in.");
+                }
+            }
 
             // Check no existing active shift
             const { data: existing } = await supabase

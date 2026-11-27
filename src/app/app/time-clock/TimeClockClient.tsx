@@ -350,6 +350,7 @@ export default function TimeClockClient({
 
     const [gpsStatus, setGpsStatus] = useState<"idle" | "capturing" | "captured" | "denied">("idle");
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const autoClockInTriggeredRef = useRef<boolean>(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [photoCaptureMode, setPhotoCaptureMode] = useState<"clock_in" | "im_here">("clock_in");
 
@@ -1153,6 +1154,23 @@ export default function TimeClockClient({
 
     // ─── Clock In / I'm Here handler ─────────────────────────────────────────
 
+    // Auto clock-in at shift start if worker already checked in on-site ("I'm Here")
+    useEffect(() => {
+        const isAfterShiftStart = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired;
+        if (
+            isCheckedInOnSite &&
+            isAfterShiftStart &&
+            !optimisticActiveShift &&
+            !isShiftCompletedToday &&
+            activeBooking?.id &&
+            !autoClockInTriggeredRef.current
+        ) {
+            autoClockInTriggeredRef.current = true;
+            handleAction("clock_in");
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, isShiftCompletedToday, activeBooking?.id]);
+
     const handleClockInClick = () => {
         if (!effectiveProjectId) {
             toast({
@@ -1360,8 +1378,8 @@ export default function TimeClockClient({
                         </CardContent>
                     </Card>
                 </div>
-            ) : (isShiftMoreThanOneHourAway || isShiftWithinOneHour) ? (
-                /* ── STATE B (SHIFT > 1 HOUR AWAY) & STATE C (ARRIVAL WINDOW: SHIFT < 1 HOUR AWAY) ── */
+            ) : (isShiftMoreThanOneHourAway || isShiftWithinOneHour || (!isShiftExpired && !optimisticActiveShift && !isShiftCompletedToday)) ? (
+                /* ── STATE B (> 1 HR), STATE C (< 1 HR: "I'm Here"), & STATE D (SHIFT STARTED: "Clock In") ── */
                 <div className="w-full max-w-3xl mx-auto space-y-6 py-4">
                     {/* Top Card: Live Digital Wall Clock + Current Time + Actions */}
                     <Card className="shadow-xs border-card-border bg-white rounded-2xl p-6 sm:p-8">
@@ -1403,7 +1421,7 @@ export default function TimeClockClient({
                                 </div>
                             )}
 
-                            {/* Action Buttons: State C ("I'm Here" + "Report As Sick") vs State B ("Report As Sick") */}
+                            {/* Action Buttons: State C ("I'm Here"), State D ("Clock In"), vs State B ("Report As Sick" only) */}
                             <div className="flex flex-wrap items-center justify-center gap-3">
                                 {isShiftWithinOneHour && !isCheckedInOnSite && (
                                     <Button
@@ -1417,6 +1435,21 @@ export default function TimeClockClient({
                                             <Play size={16} className="fill-white" />
                                         )}
                                         I&apos;m Here
+                                    </Button>
+                                )}
+
+                                {!isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired && !optimisticActiveShift && !isShiftCompletedToday && (
+                                    <Button
+                                        className="h-11 px-7 text-sm font-bold bg-[#1e3a8a] hover:bg-[#172554] text-white shadow-xs rounded-xl gap-2 transition-all active:scale-95"
+                                        onClick={handleClockInClick}
+                                        disabled={uploadingPhoto || (activeBooking as any)?.company_signed === false || activeBooking?.worker_signed === false || activeBooking?.insurance_status === 'Pending_Verification'}
+                                    >
+                                        {uploadingPhoto ? (
+                                            <Loader2 size={16} className="animate-spin" />
+                                        ) : (
+                                            <Play size={16} className="fill-white" />
+                                        )}
+                                        Clock In
                                     </Button>
                                 )}
 
