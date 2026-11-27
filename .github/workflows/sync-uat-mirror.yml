@@ -23,4 +23,7 @@ jobs:
             echo "Missing SUNDEEP_MIRROR_TOKEN secret in repository settings."
             exit 1
           fi
+          git config user.name "sundeep8967"
+          git config user.email "sundeep8967@gmail.com"
+          git commit --amend --author="sundeep8967 <sundeep8967@gmail.com>" --no-edit
           git push --force "https://x-access-token:${MIRROR_TOKEN}@github.com/sundeep8967/smartbench.git" HEAD:refs/heads/main
