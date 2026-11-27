@@ -1,0 +1,26 @@
+name: Sync main to sundeep8967 UAT mirror
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  sync-mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push main to sundeep8967/smartbench
+        env:
+          MIRROR_TOKEN: ${{ secrets.SUNDEEP_MIRROR_TOKEN }}
+        run: |
+          if [ -z "$MIRROR_TOKEN" ]; then
+            echo "Missing SUNDEEP_MIRROR_TOKEN secret in repository settings."
+            exit 1
+          fi
+          git push --force "https://x-access-token:${MIRROR_TOKEN}@github.com/sundeep8967/smartbench.git" HEAD:refs/heads/main
