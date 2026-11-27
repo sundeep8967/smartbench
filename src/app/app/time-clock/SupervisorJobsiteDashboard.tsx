@@ -686,15 +686,6 @@ export function SupervisorJobsiteDashboard({
                                 Review Timesheets
                             </Button>
                         </Link>
-
-                        {hasPersonalBooking && (
-                            <Link href="/app/time-clock">
-                                <Button className="bg-primary hover:bg-primary/90 text-white text-xs gap-1.5 shadow-sm font-semibold">
-                                    <Clock size={14} />
-                                    My Personal Time Clock
-                                </Button>
-                            </Link>
-                        )}
                     </div>
                 </div>
 
