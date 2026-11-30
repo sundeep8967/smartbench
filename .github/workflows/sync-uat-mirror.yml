@@ -8,6 +8,7 @@ on:
 
 jobs:
   sync-mirror:
+    if: github.repository == 'hellosmartbench/SmartBench'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
