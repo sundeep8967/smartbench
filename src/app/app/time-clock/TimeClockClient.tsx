@@ -621,7 +621,10 @@ export default function TimeClockClient({
                             item.photoUrl,
                             item.draftData
                         );
-                        if (res && res.id) currentShiftId = res.id;
+                        if (res && typeof res === 'object' && 'error' in res && res.error) {
+                            throw new Error(res.error);
+                        }
+                        if (res && 'id' in res && res.id) currentShiftId = res.id;
                         await removePendingAction(item.id!);
                     } catch (e: any) {
                         console.error("Sync error", item, e);
@@ -1041,7 +1044,11 @@ export default function TimeClockClient({
             }
 
             try {
-                await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
+                const res = await timeClockAction(action, effectiveProjectId, optimisticActiveShift?.id, gps, photoUrl, draftData);
+                if (res && typeof res === 'object' && 'error' in res && res.error) {
+                    toast({ title: "Error", description: res.error, variant: "destructive" });
+                    return;
+                }
                 if (action === "clock_out") {
                     setJustClockedOut(true);
                     setCompletedShiftFallback({
