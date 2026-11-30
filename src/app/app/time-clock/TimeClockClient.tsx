@@ -1166,7 +1166,7 @@ export default function TimeClockClient({
             !autoClockInTriggeredRef.current
         ) {
             autoClockInTriggeredRef.current = true;
-            handleAction("clock_in");
+            handleAction("clock_in", (activeBooking as any)?.worker_checked_in_photo_url || "on_site_checkin_verified");
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, isShiftCompletedToday, activeBooking?.id]);
