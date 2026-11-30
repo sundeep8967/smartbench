@@ -23,6 +23,7 @@ export async function timeClockAction(
         travel_duration_minutes?: number;
     }
 ) {
+    try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -518,6 +519,9 @@ export async function timeClockAction(
     revalidatePath("/app/time-clock");
 
     return result;
+    } catch (err: any) {
+        return { error: err?.message || "An unexpected error occurred." };
+    }
 }
 
 export async function manualTimeEntryAction(
