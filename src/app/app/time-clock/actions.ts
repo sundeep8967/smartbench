@@ -224,7 +224,16 @@ export async function timeClockAction(
                         if (diff > 0) scheduledHours = diff / 60;
 
                         // Enforce cutoff: Worker cannot clock in to an unstarted shift that has already ended
-                        const nowMins = now.getHours() * 60 + now.getMinutes();
+                        // Use America/Chicago wall-clock time to match shift_start_time / shift_end_time (server runs in UTC)
+                        const localParts = new Intl.DateTimeFormat('en-US', {
+                            timeZone: 'America/Chicago',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: false,
+                        }).formatToParts(now);
+                        const localH = parseInt(localParts.find(p => p.type === 'hour')?.value || '0', 10) % 24;
+                        const localM = parseInt(localParts.find(p => p.type === 'minute')?.value || '0', 10);
+                        const nowMins = localH * 60 + localM;
                         let hasShiftEnded = false;
                         if (sm <= em) {
                             // Standard same-day shift (e.g. 12:00 AM - 8:30 AM or 8:00 AM - 4:30 PM)
