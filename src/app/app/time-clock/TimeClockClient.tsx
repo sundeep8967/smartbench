@@ -2,7 +2,7 @@
 
 import { useState, useOptimistic, useEffect, useMemo, startTransition, useRef } from "react";
 import { createPortal } from "react-dom";
-import { timeClockAction } from "./actions";
+import { timeClockAction, reportSickAction } from "./actions";
 import { savePendingAction, getPendingActions, removePendingAction } from "@/lib/offline-sync";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -564,18 +564,15 @@ export default function TimeClockClient({
         if (!activeBooking?.id) return;
         setReportingSick(true);
         try {
-            const supabase = createClient();
-            const todayDateStr = new Date().toISOString().split("T")[0];
-            const { error } = await supabase.from("time_entries").insert({
-                booking_id: activeBooking.id,
-                project_id: activeBooking.project?.id || null,
-                clock_in: new Date().toISOString(),
-                clock_out: new Date().toISOString(),
-                status: "Reported_Sick",
-                notes: `[Reported Sick - ${todayDateStr}] ${sickReason || "Worker reported unavailable due to illness."}`,
-            } as any);
+            const res = await reportSickAction({
+                bookingId: activeBooking.id,
+                projectId: activeBooking.project?.id || null,
+                reason: sickReason,
+            });
 
-            if (error) throw error;
+            if (res && "error" in res && res.error) {
+                throw new Error(res.error);
+            }
 
             toast({
                 title: "Absence Reported",
