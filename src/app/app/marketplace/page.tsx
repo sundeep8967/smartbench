@@ -1791,7 +1791,7 @@ export default function MarketplacePage() {
                                     Action Needed
                                 </span>
                             </div>
-                            <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+                            <p className="text-xs text-slate-600 leading-relaxed">
                                 Complete your company profile settings to unlock instant hiring and payment authorization.
                             </p>
                             

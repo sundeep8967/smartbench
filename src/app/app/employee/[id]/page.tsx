@@ -384,22 +384,15 @@ export default function EmployeeProfileUnifiedPage() {
 
             {/* Pending Approval Admin Banner — buttons moved to global header */}
             {isPendingApproval && (
-                <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-5 shadow-xs">
                     <div className="flex items-start gap-3.5">
                         <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-700 shrink-0 mt-0.5">
                             <AlertCircle className="h-5 w-5" />
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h3 className="font-bold text-gray-900 text-base">Pending Profile Approval</h3>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                    Review Required
-                                </span>
-                            </div>
-                            <p className="text-xs text-text-secondary mt-1 max-w-xl leading-relaxed">
-                                {missingApprovalFields.length > 0
-                                    ? "Complete all required fields below (including Hourly Rate) so the Approve Profile button appears."
-                                    : <>This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.</>}
+                        <div className="flex-1 min-w-0">
+                            <h3 className="font-bold text-gray-900 text-base">Pending Profile Approval</h3>
+                            <p className="text-xs text-text-secondary mt-1 leading-relaxed">
+                                Verify the details submitted by your employee on each of the tabs below. Then, set their marketplace rate on the Hourly Rate tab. When you are done, click the <strong>Approve Profile</strong> button to continue.
                             </p>
                             {missingApprovalFields.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mt-2">
