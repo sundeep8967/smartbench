@@ -13,7 +13,14 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { workerId, minimum_shift_length_hours, hourly_rate } = body;
+        const {
+            workerId,
+            minimum_shift_length_hours,
+            hourly_rate,
+            trial_policy,
+            no_show_fee_hours,
+            cancellation_tier_id,
+        } = body;
 
         if (!workerId || minimum_shift_length_hours === undefined || hourly_rate === undefined || Number(hourly_rate) <= 0) {
             return NextResponse.json({ error: "A valid positive lending rate is required to list this worker on the Marketplace." }, { status: 400 });
@@ -128,16 +135,36 @@ export async function POST(request: NextRequest) {
             }, { status: 403 });
         }
 
+        // Require at least 1 available day marked on the worker's Availability calendar before listing
+        const { data: existingAvail } = await (adminSupabase as any)
+            .from('worker_availability')
+            .select('available_dates')
+            .eq('worker_id', workerId)
+            .eq('company_id', companyMember.company_id)
+            .maybeSingle();
+
+        const availableDatesCount = Array.isArray(existingAvail?.available_dates) ? existingAvail.available_dates.length : 0;
+        if (availableDatesCount === 0) {
+            return NextResponse.json({
+                error: "Calendar availability is required: please mark at least 1 available day in the Availability tab before listing this employee."
+            }, { status: 400 });
+        }
+
         // Upsert worker availability
+        const availabilityPayload: Record<string, any> = {
+            worker_id: workerId,
+            company_id: companyMember.company_id,
+            availability_mode: 'active',
+            is_active: true,
+            minimum_shift_length_hours: minimum_shift_length_hours,
+        };
+        if (trial_policy !== undefined) availabilityPayload.trial_policy = trial_policy;
+        if (no_show_fee_hours !== undefined) availabilityPayload.no_show_fee_hours = no_show_fee_hours;
+        if (cancellation_tier_id !== undefined) availabilityPayload.cancellation_tier_id = cancellation_tier_id || null;
+
         const { error: availabilityError } = await (adminSupabase as any)
             .from('worker_availability')
-            .upsert({
-                worker_id: workerId,
-                company_id: companyMember.company_id,
-                availability_mode: 'active',
-                is_active: true,
-                minimum_shift_length_hours: minimum_shift_length_hours
-            }, {
+            .upsert(availabilityPayload, {
                 onConflict: 'worker_id,company_id'
             });
 
