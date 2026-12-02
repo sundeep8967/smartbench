@@ -334,7 +334,9 @@ export async function getWorkerRolesAction(targetUserId?: string) {
 export async function saveWorkerRolesAction(data: {
     targetUserId?: string;
     holdsRecommendedCredentials?: boolean;
-    primaryRole: {
+    /** When omitted (undefined), roles and experience sync is skipped entirely.
+     *  Pass primaryRole/secondaryRoles only from JobProfileTab — never from CredentialsProfileTab. */
+    primaryRole?: {
         trade_id: string;
         role_id: string;
         years_of_experience: number;
@@ -345,7 +347,7 @@ export async function saveWorkerRolesAction(data: {
         project_types: string[];
         project_type_years?: Record<string, string>;
     };
-    secondaryRoles: Array<{
+    secondaryRoles?: Array<{
         id?: string;
         trade_id: string;
         role_id: string;
@@ -386,6 +388,10 @@ export async function saveWorkerRolesAction(data: {
 
     const effectiveUserId = await resolveTargetWorker(supabase, user, data.targetUserId);
 
+    const savedSecExpMap: Record<string, any> = {};
+    let primaryTradeName = "";
+
+    if (data.primaryRole) {
     // 1. Save Primary Role
     if (data.primaryRole.trade_id && data.primaryRole.role_id) {
         const { data: existingPrimary } = await adminSupabase
@@ -436,6 +442,7 @@ export async function saveWorkerRolesAction(data: {
     }
 
     // 2. Save Secondary Roles
+    if (data.secondaryRoles) {
     const incomingSecIds = data.secondaryRoles.map(r => r.id).filter(Boolean);
     const { data: currentSecRoles } = await adminSupabase
         .from('worker_roles')
@@ -448,8 +455,6 @@ export async function saveWorkerRolesAction(data: {
         await adminSupabase.from('worker_role_specialties').delete().in('worker_role_id', toDelete);
         await adminSupabase.from('worker_roles').delete().in('id', toDelete);
     }
-
-    const savedSecExpMap: Record<string, any> = {};
 
     for (const sr of data.secondaryRoles) {
         if (!sr.trade_id || !sr.role_id) continue;
@@ -500,9 +505,9 @@ export async function saveWorkerRolesAction(data: {
             );
         }
     }
+    }
 
     // 3. Sync primary trade name to worker_profiles
-    let primaryTradeName = "";
     if (data.primaryRole.trade_id) {
         const { data: tradeObj } = await adminSupabase
             .from('trades')
@@ -510,6 +515,7 @@ export async function saveWorkerRolesAction(data: {
             .eq('id', data.primaryRole.trade_id)
             .maybeSingle();
         primaryTradeName = tradeObj?.name || "";
+    }
     }
 
     // 4. Sync 5-section certifications relationally.
@@ -585,29 +591,32 @@ export async function saveWorkerRolesAction(data: {
         .eq('user_id', effectiveUserId)
         .maybeSingle();
 
-    const existingExp = (existingProf?.years_of_experience && typeof existingProf.years_of_experience === 'object')
-        ? (existingProf.years_of_experience as any)
-        : {};
-
-    const updatedExp = {
-        ...existingExp,
-        primary: {
-            specialties: data.primaryRole.specialty_years || {},
-            sectors: data.primaryRole.sector_years || {},
-            project_types: data.primaryRole.project_type_years || {},
-        },
-        secondary: {
-            ...(existingExp.secondary || {}),
-            ...savedSecExpMap,
-        },
-    };
-
     const workerProfileUpsertData: Record<string, any> = {
         user_id: effectiveUserId,
-        trade: primaryTradeName || null,
-        years_of_experience: updatedExp,
         updated_at: new Date().toISOString()
     };
+
+    if (data.primaryRole) {
+        const existingExp = (existingProf?.years_of_experience && typeof existingProf.years_of_experience === 'object')
+            ? (existingProf.years_of_experience as any)
+            : {};
+
+        const updatedExp = {
+            ...existingExp,
+            primary: {
+                specialties: data.primaryRole.specialty_years || {},
+                sectors: data.primaryRole.sector_years || {},
+                project_types: data.primaryRole.project_type_years || {},
+            },
+            secondary: {
+                ...(existingExp.secondary || {}),
+                ...savedSecExpMap,
+            },
+        };
+
+        workerProfileUpsertData.trade = primaryTradeName || null;
+        workerProfileUpsertData.years_of_experience = updatedExp;
+    }
 
     if (data.holdsRecommendedCredentials !== undefined) {
         const curSkills = (existingProf?.skills && typeof existingProf.skills === 'object' && !Array.isArray(existingProf.skills))
