@@ -89,10 +89,10 @@ export default function ProfilePage() {
         setActiveTab(tabName);
         if (typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            const params = new URLSearchParams(window.location.search);
+            params.set("tab", tabName);
+            window.history.replaceState(null, "", `?${params.toString()}`);
         }
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", tabName);
-        router.push(`?${params.toString()}`, { scroll: false });
     };
 
     const fetchAll = async () => {
