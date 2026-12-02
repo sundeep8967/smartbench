@@ -641,9 +641,9 @@ export async function saveWorkerRolesAction(data: {
 
 export async function updateMarketplacePreferencesAction(data: {
     worker_id?: string;
-    travel_radius_miles: number;
-    earliest_start_time: string;
-    latest_end_time: string;
+    travel_radius_miles?: number | null;
+    earliest_start_time?: string | null;
+    latest_end_time?: string | null;
     tools_equipment?: string;
     about_me?: string;
     same_day_opt_in?: boolean;
@@ -679,10 +679,10 @@ export async function updateMarketplacePreferencesAction(data: {
         .from('worker_profiles')
         .upsert({
             user_id: effectiveUserId,
-            travel_radius_miles: data.travel_radius_miles,
-            max_travel_distance_miles: data.travel_radius_miles,
-            earliest_start_time: data.earliest_start_time,
-            latest_end_time: data.latest_end_time,
+            travel_radius_miles: data.travel_radius_miles ?? null,
+            max_travel_distance_miles: data.travel_radius_miles ?? null,
+            earliest_start_time: data.earliest_start_time || null,
+            latest_end_time: data.latest_end_time || null,
             tools_equipment: data.tools_equipment || null,
             skills: updatedSkills,
             same_day_opt_in: data.same_day_opt_in ?? false,
@@ -728,9 +728,9 @@ export async function updateMarketplacePreferencesAction(data: {
 }
 
 export async function updateWorkerProfileAction(formData: {
-    travel_radius_miles: number;
-    earliest_start_time: string;
-    latest_end_time: string;
+    travel_radius_miles?: number | null;
+    earliest_start_time?: string | null;
+    latest_end_time?: string | null;
     home_zip_code: string;
     home_city?: string;
     home_state?: string;

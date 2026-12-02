@@ -329,51 +329,8 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
         }
 
-        if (travelRadius === null || travelRadius === undefined || travelRadius <= 0) {
-            toast({ title: "Travel Radius required", description: "Please enter a valid travel radius in miles.", variant: "destructive" });
-            setLoading(false);
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
-                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
-            }
-            return;
-        }
-
-        if (!earliestStartTime || !latestEndTime) {
-            toast({ title: "Start and End Times required", description: "Please adjust the slider to set both your start and end times.", variant: "destructive" });
-            setLoading(false);
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
-                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
-            }
-            return;
-        }
-
-        const missingTools = !toolsEquipment || !toolsEquipment.trim();
-        const missingAbout = !aboutMe || !aboutMe.trim();
-
-        if (missingTools && missingAbout) {
-            toast({ title: "Required fields missing", description: "Please complete About Me and Tools & Equipment.", variant: "destructive" });
-            setLoading(false);
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
-                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
-            }
-            return;
-        }
-
-        if (missingTools) {
-            toast({ title: "Tools & Equipment required", description: "Please list the tools and equipment you bring to job sites.", variant: "destructive" });
-            setLoading(false);
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
-                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
-            }
-            return;
-        }
-
-        if (missingAbout) {
-            toast({ title: "About Me required", description: "Please provide a brief description of your background and experience.", variant: "destructive" });
+        if (travelRadius !== null && travelRadius !== undefined && travelRadius <= 0) {
+            toast({ title: "Invalid Travel Radius", description: "Travel radius must be greater than 0 miles.", variant: "destructive" });
             setLoading(false);
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
@@ -618,7 +575,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="e.g. Standard electrician hand tool pouch, cordless drills (DeWalt 20V), 6ft step ladder, multimeter, PPE hardhat & boots, reliable pickup truck..."
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
-                        required
                     />
                 </CardContent>
             </Card>
@@ -641,7 +597,6 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                         placeholder="Provide a little information about your overall construction experience. What do you do daily in your current job? What are your core skills?"
                         rows={4}
                         className="font-medium text-sm leading-relaxed"
-                        required
                     />
                 </CardContent>
             </Card>
