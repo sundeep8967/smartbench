@@ -84,9 +84,11 @@ export default function EmployeeProfileUnifiedPage() {
 
     const handleTabChange = (tabName: TabType) => {
         setActiveTab(tabName);
-        const urlParams = new URLSearchParams(searchParams.toString());
-        urlParams.set("tab", tabName);
-        router.push(`?${urlParams.toString()}`, { scroll: false });
+        if (typeof window !== "undefined") {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set("tab", tabName);
+            window.history.replaceState(null, "", `?${urlParams.toString()}`);
+        }
     };
 
     // Listen to dirty state emitted by the active child tab
@@ -170,7 +172,7 @@ export default function EmployeeProfileUnifiedPage() {
                 detail: {
                     isPending: false,
                     employeeId: null,
-                    isComplete: true,
+                    isComplete: false,
                     missingFields: [],
                 }
             }));

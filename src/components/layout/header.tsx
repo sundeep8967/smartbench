@@ -114,7 +114,7 @@ export function Header() {
   const [isProfileComplete, setIsProfileComplete] = useState(false);
   const [isSubmittingApproval, setIsSubmittingApproval] = useState(false);
   const [isPendingEmployeeApproval, setIsPendingEmployeeApproval] = useState(false);
-  const [isEmployeeProfileComplete, setIsEmployeeProfileComplete] = useState(true);
+  const [isEmployeeProfileComplete, setIsEmployeeProfileComplete] = useState(false);
   const [employeeMissingFields, setEmployeeMissingFields] = useState<string[]>([]);
   const [isApprovingEmployee, setIsApprovingEmployee] = useState(false);
   const [isRejectingEmployee, setIsRejectingEmployee] = useState(false);
@@ -201,7 +201,7 @@ export function Header() {
     setIsSubmittingApproval(false);
     if (!pathname.startsWith("/app/employee/")) {
       setIsPendingEmployeeApproval(false);
-      setIsEmployeeProfileComplete(true);
+      setIsEmployeeProfileComplete(false);
       setEmployeeMissingFields([]);
     }
     setIsApprovingEmployee(false);
