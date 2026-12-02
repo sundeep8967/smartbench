@@ -370,7 +370,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
         }
 
         try {
-            await updateMarketplacePreferencesAction({
+            const res = await updateMarketplacePreferencesAction({
                 worker_id: targetUserId,
                 travel_radius_miles: travelRadius,
                 earliest_start_time: earliestStartTime,
@@ -381,6 +381,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 same_day_notice_hours: sameDayNoticeHours,
                 long_term_eligible: longTermEligible,
             });
+            if (res && 'error' in res && res.error) {
+                toast({ title: "Save failed", description: res.error, variant: "destructive" });
+                return;
+            }
             toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
             setSavedData({
                 travelRadius,

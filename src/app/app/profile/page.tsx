@@ -402,6 +402,11 @@ export default function ProfilePage() {
             if (activeFormId) {
                 const activeForm = document.getElementById(activeFormId) as HTMLFormElement;
                 if (activeForm) {
+                    if (typeof activeForm.checkValidity === "function" && !activeForm.checkValidity()) {
+                        window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                        activeForm.reportValidity();
+                        return;
+                    }
                     if (typeof activeForm.requestSubmit === "function") {
                         try {
                             activeForm.requestSubmit();
@@ -412,6 +417,8 @@ export default function ProfilePage() {
                     } else {
                         activeForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
                     }
+                } else {
+                    window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
                 }
             } else {
                 window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));

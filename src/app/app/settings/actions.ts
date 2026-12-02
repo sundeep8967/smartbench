@@ -641,6 +641,7 @@ export async function updateMarketplacePreferencesAction(data: {
     same_day_notice_hours?: number;
     long_term_eligible?: boolean;
 }) {
+    try {
     const supabase = await createClient();
     const adminSupabase = await createAdminClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -674,7 +675,6 @@ export async function updateMarketplacePreferencesAction(data: {
             earliest_start_time: data.earliest_start_time,
             latest_end_time: data.latest_end_time,
             tools_equipment: data.tools_equipment || null,
-            about_me: data.about_me || null,
             skills: updatedSkills,
             same_day_opt_in: data.same_day_opt_in ?? false,
             same_day_notice_hours: data.same_day_notice_hours ?? 1.5,
@@ -713,6 +713,9 @@ export async function updateMarketplacePreferencesAction(data: {
     revalidatePath("/app/employees");
     revalidatePath("/app/marketplace");
     return { success: true };
+    } catch (err: any) {
+        return { error: err?.message || "Failed to update marketplace preferences." };
+    }
 }
 
 export async function updateWorkerProfileAction(formData: {
