@@ -278,11 +278,13 @@ export async function POST(request: NextRequest) {
 
         // If approve flag is true, validate profile completeness before marking user_state as 'Profile_Complete'
         if (approve) {
-            const [workerUserData, workerProfileData, primaryRoleData, certsData] = await Promise.all([
+            const [workerUserData, workerProfileData, primaryRoleData, certsData, rateData, companyOtData] = await Promise.all([
                 (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', workerId).maybeSingle(),
                 (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment').eq('user_id', workerId).maybeSingle(),
                 adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', workerId).eq('role_type', 'primary').maybeSingle(),
                 adminSupabase.from('worker_certifications').select('id').eq('worker_id', workerId),
+                (adminSupabase.from('worker_rates') as any).select('hourly_rate, overtime_rate').eq('worker_id', workerId).eq('company_id', companyMember.company_id).maybeSingle(),
+                (adminSupabase.from('companies') as any).select('ot_rate_type').eq('id', companyMember.company_id).maybeSingle(),
             ]);
 
             const hasName = Boolean(workerUserData.data?.full_name?.trim());
@@ -308,8 +310,12 @@ export async function POST(request: NextRequest) {
                 (workerProfileData.data?.about_me && typeof workerProfileData.data.about_me === 'string' && workerProfileData.data.about_me.trim()) ||
                 (workerProfileData.data?.skills?.about_me && typeof workerProfileData.data.skills.about_me === 'string' && workerProfileData.data.skills.about_me.trim())
             );
+            const hasStandardRate = Number(rateData.data?.hourly_rate) > 0;
+            const otRateType = String(companyOtData.data?.ot_rate_type || '').toLowerCase();
+            const isCustomOvertime = otRateType === 'custom_rate' || otRateType === 'custom rate';
+            const hasOvertimeRate = !isCustomOvertime || Number(rateData.data?.overtime_rate) > 0;
 
-            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
+            if (!hasPrimaryRole || !hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe || !hasStandardRate || !hasOvertimeRate) {
                 const missing = [];
                 if (!hasPrimaryRole) missing.push("Primary Trade & Role");
                 if (!hasName) missing.push("Full Name");
@@ -321,6 +327,8 @@ export async function POST(request: NextRequest) {
                 if (!hasShiftTimes) missing.push("Shift Start & End Times");
                 if (!hasTools) missing.push("Tools & Equipment");
                 if (!hasAboutMe) missing.push("About Me");
+                if (!hasStandardRate) missing.push("Standard Lending Rate (Hourly Rate tab)");
+                if (!hasOvertimeRate) missing.push("Overtime Lending Rate (Hourly Rate tab)");
                 return NextResponse.json(
                     { error: `Cannot approve profile: Worker is missing required fields (${missing.join(", ")}).` },
                     { status: 400 }

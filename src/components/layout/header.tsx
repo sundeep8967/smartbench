@@ -371,15 +371,11 @@ export function Header() {
                   {isRejectingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <XCircle size={15} className="mr-1.5" />}
                   Reject
                 </Button>
+                {isEmployeeProfileComplete && (
                 <Button
                   size="sm"
-                  disabled={isApprovingEmployee || isRejectingEmployee || !isEmployeeProfileComplete}
-                  title={!isEmployeeProfileComplete && employeeMissingFields.length > 0 ? `Cannot approve: Worker is missing required fields (${employeeMissingFields.join(', ')})` : undefined}
-                  className={`flex items-center h-9 px-4 font-bold shadow-sm ${
-                    !isEmployeeProfileComplete
-                      ? "bg-emerald-600/50 text-white/80 cursor-not-allowed hover:bg-emerald-600/50"
-                      : "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                  }`}
+                  disabled={isApprovingEmployee || isRejectingEmployee}
+                  className="flex items-center h-9 px-4 font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                   onClick={() => {
                     if (typeof window !== 'undefined') {
                       // Set ref SYNCHRONOUSLY before dispatch so the save-status guard
@@ -393,6 +389,7 @@ export function Header() {
                   {isApprovingEmployee ? <Loader2 size={15} className="mr-1.5 animate-spin" /> : <CheckCircle2 size={15} className="mr-1.5" />}
                   Approve Profile
                 </Button>
+                )}
               </>
             )}
             <Button variant="outline" size="sm" className="hidden md:flex items-center h-9 px-3" onClick={() => {
