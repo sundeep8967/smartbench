@@ -629,6 +629,25 @@ export async function POST(request: NextRequest) {
         const insertedBookings = (insertedBookingsRaw || []) as any[];
         if (insertError) throw insertError;
 
+        // Seed an initial message thread in direct_messages for each created booking
+        if (insertedBookings.length > 0) {
+            try {
+                await (adminSupabase as any)
+                    .from('direct_messages')
+                    .insert(
+                        insertedBookings.map((b) => ({
+                            sender_user_id: user.id,
+                            sender_company_id: member.company_id,
+                            recipient_company_id: b.lender_company_id,
+                            worker_id: b.worker_id || null,
+                            message: `Booking #${String(b.id).slice(0, 8)} created (starts ${b.start_date}). Use this thread to coordinate shift details.`,
+                        }))
+                    );
+            } catch (dmErr) {
+                console.error("Failed to create initial booking message thread:", dmErr);
+            }
+        }
+
         // 7. Clear Cart
         const { error: clearError } = await supabase
             .from('cart_items')
