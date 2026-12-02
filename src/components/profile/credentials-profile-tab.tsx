@@ -334,10 +334,8 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
             window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: true } }));
         }
         try {
-            // Pass saved roles back unchanged — only certifications & holdsRecommendedCredentials are editable in this tab
+            // Only pass certifications & holdsRecommendedCredentials — never overwrite roles or experience from this tab
             await saveWorkerRolesAction({
-                primaryRole: savedPrimaryRole,
-                secondaryRoles: savedSecondaryRoles,
                 certifications,
                 holdsRecommendedCredentials,
                 targetUserId,
