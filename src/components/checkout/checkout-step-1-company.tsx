@@ -43,8 +43,8 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
                 logo_url: comp.logo_url || null,
                 address: formattedAddress,
                 trial_policy: comp.trial_policy || item.trial_policy || "None",
-                total_bookings: comp.total_bookings || 14,
-                total_shifts: comp.total_shifts || 86,
+                total_bookings: comp.total_bookings ?? 0,
+                total_shifts: comp.total_shifts ?? 0,
                 rating: comp.rating || 5.0,
                 reviews: [
                     "Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable.",
