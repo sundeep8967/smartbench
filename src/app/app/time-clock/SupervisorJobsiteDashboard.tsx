@@ -8,7 +8,7 @@ import {
     Users, Clock, MapPin, AlertTriangle, ShieldCheck,
     FileText, CheckCircle2, ChevronRight, UserCheck,
     LogOut, ExternalLink, RefreshCw, Loader2, HardHat,
-    Pencil, MessageSquare, ChevronDown, Check, Play
+    Pencil, MessageSquare, ChevronDown, Check, Play, XCircle
 } from "lucide-react";
 import {
     DropdownMenu,
@@ -1170,16 +1170,30 @@ export function SupervisorJobsiteDashboard({
                                                 </Button>
                                             )}
 
-                                            {/* End Shift Early / Mid-Shift Disruption Button */}
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs h-8 gap-1"
-                                                onClick={() => setEndShiftBooking(w.booking)}
-                                            >
-                                                <AlertTriangle size={12} />
-                                                End Shift Early
-                                            </Button>
+                                            {/* Before shift start: Cancel Booking; During active shift: End Shift Early */}
+                                            {w.status === 'Not_Clocked_In' && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="border-red-200 text-red-700 hover:bg-red-50 text-xs h-8 gap-1"
+                                                    onClick={() => router.push(`/app/bookings?bookingId=${w.bookingId}`)}
+                                                >
+                                                    <XCircle size={12} />
+                                                    Cancel Booking
+                                                </Button>
+                                            )}
+
+                                            {isClockedIn && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs h-8 gap-1"
+                                                    onClick={() => setEndShiftBooking(w.booking)}
+                                                >
+                                                    <AlertTriangle size={12} />
+                                                    End Shift Early
+                                                </Button>
+                                            )}
 
                                             {/* In-page Timesheets Modal trigger */}
                                             <Button
