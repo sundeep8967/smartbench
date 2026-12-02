@@ -992,7 +992,7 @@ export async function submitWorkerOnboardingAction() {
     // Validate required fields before allowing submission
     const [userData, workerProfile, primaryRole, certs] = await Promise.all([
         (adminSupabase.from('users') as any).select('full_name, mobile_number').eq('id', user.id).maybeSingle(),
-        (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment, about_me').eq('user_id', user.id).maybeSingle(),
+        (adminSupabase.from('worker_profiles') as any).select('home_zip_code, home_city, languages, skills, travel_radius_miles, max_travel_distance_miles, earliest_start_time, latest_end_time, tools_equipment').eq('user_id', user.id).maybeSingle(),
         adminSupabase.from('worker_roles').select('id, trade_id, role_id').eq('worker_id', user.id).eq('role_type', 'primary').maybeSingle(),
         adminSupabase.from('worker_certifications').select('id').eq('worker_id', user.id),
     ]);
@@ -1021,8 +1021,7 @@ export async function submitWorkerOnboardingAction() {
     const hasShiftTimes = Boolean(workerProfile.data?.earliest_start_time && workerProfile.data?.latest_end_time);
     const hasTools = Boolean(workerProfile.data?.tools_equipment?.trim());
     const hasAboutMe = Boolean(
-        (workerProfile.data?.about_me && typeof workerProfile.data.about_me === 'string' && workerProfile.data.about_me.trim()) ||
-        (workerSkills?.about_me && typeof workerSkills.about_me === 'string' && workerSkills.about_me.trim())
+        workerSkills?.about_me && typeof workerSkills.about_me === 'string' && workerSkills.about_me.trim()
     );
 
     if (!hasName || !hasPhone || !hasAddress || !hasEnglishProficiency || !hasPrimaryRole || !hasCredentialsRequirement || !hasTravelRadius || !hasShiftTimes || !hasTools || !hasAboutMe) {
