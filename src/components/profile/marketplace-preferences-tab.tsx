@@ -349,7 +349,20 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             return;
         }
 
-        if (!toolsEquipment || !toolsEquipment.trim()) {
+        const missingTools = !toolsEquipment || !toolsEquipment.trim();
+        const missingAbout = !aboutMe || !aboutMe.trim();
+
+        if (missingTools && missingAbout) {
+            toast({ title: "Required fields missing", description: "Please complete About Me and Tools & Equipment.", variant: "destructive" });
+            setLoading(false);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileSaveStatus", { detail: { isSaving: false } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileSaveStatus", { detail: { isSaving: false } }));
+            }
+            return;
+        }
+
+        if (missingTools) {
             toast({ title: "Tools & Equipment required", description: "Please list the tools and equipment you bring to job sites.", variant: "destructive" });
             setLoading(false);
             if (typeof window !== "undefined") {
@@ -359,7 +372,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             return;
         }
 
-        if (!aboutMe || !aboutMe.trim()) {
+        if (missingAbout) {
             toast({ title: "About Me required", description: "Please provide a brief description of your background and experience.", variant: "destructive" });
             setLoading(false);
             if (typeof window !== "undefined") {
@@ -414,7 +427,7 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
     };
 
     return (
-        <form id="profile-preferences-form" onSubmit={handleSubmit} className="space-y-6">
+        <form id="profile-preferences-form" noValidate onSubmit={handleSubmit} className="space-y-6">
             {/* Travel Radius Card */}
             <Card className={`border transition-all shadow-sm ${
                 travelRadius === null 
