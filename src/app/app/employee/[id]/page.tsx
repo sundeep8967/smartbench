@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, UserCircle, Briefcase, Award, Navigation, CalendarDays, CheckCircle2, XCircle, AlertCircle, Loader2, DollarSign, Trash2 } from "lucide-react";
@@ -111,12 +111,10 @@ export default function EmployeeProfileUnifiedPage() {
         }
     }, [isOverallDirty, employee]);
 
-    // Tell header whether this employee has a pending approval so it can show Reject/Approve buttons
-    useEffect(() => {
-        if (!employee) return;
-        const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
+    const missingApprovalFields = useMemo(() => {
+        if (!employee) return [] as string[];
 
-        // Calculate completeness according to required profile rules
+        // Calculate completeness according to required profile + admin rate rules
         const hasName = Boolean(employee.name?.trim() && employee.name !== "Unknown");
         const hasPhone = Boolean(employee.phone?.trim());
         const hasAddress = Boolean(employee.home_zip_code?.trim() || employee.home_city?.trim());
@@ -140,6 +138,11 @@ export default function EmployeeProfileUnifiedPage() {
             (employee.about_me && typeof employee.about_me === 'string' && employee.about_me.trim()) ||
             (employee.skills?.about_me && typeof employee.skills.about_me === 'string' && employee.skills.about_me.trim())
         );
+        const hasStandardRate = Number(employee.hourly_rate) > 0;
+        const isCustomOvertime =
+            employee.ot_rate_type?.toLowerCase() === 'custom_rate' ||
+            employee.ot_rate_type?.toLowerCase() === 'custom rate';
+        const hasOvertimeRate = !isCustomOvertime || Number(employee.overtime_rate) > 0;
 
         const missingFields: string[] = [];
         if (!hasPrimaryRole) missingFields.push("Primary Trade & Role");
@@ -152,18 +155,26 @@ export default function EmployeeProfileUnifiedPage() {
         if (!hasShiftTimes) missingFields.push("Shift Start & End Times");
         if (!hasTools) missingFields.push("Tools & Equipment");
         if (!hasAboutMe) missingFields.push("About Me");
+        if (!hasStandardRate) missingFields.push("Standard Lending Rate (Hourly Rate tab)");
+        if (!hasOvertimeRate) missingFields.push("Overtime Lending Rate (Hourly Rate tab)");
+        return missingFields;
+    }, [employee]);
 
-        const isComplete = missingFields.length === 0;
+    // Tell header whether this employee has a pending approval so it can show Reject/Approve buttons
+    useEffect(() => {
+        if (!employee) return;
+        const pending = employee.user_state === "Pending_Review" || employee.deployment_status === "Pending Approval";
+        const isComplete = missingApprovalFields.length === 0;
 
         window.dispatchEvent(new CustomEvent("employeePendingApproval", {
             detail: {
                 isPending: pending,
                 employeeId: userId,
                 isComplete,
-                missingFields,
+                missingFields: missingApprovalFields,
             }
         }));
-    }, [employee, userId]);
+    }, [employee, userId, missingApprovalFields]);
 
     // Cleanup on unmount — hide approval buttons in header
     useEffect(() => {
@@ -386,8 +397,19 @@ export default function EmployeeProfileUnifiedPage() {
                                 </span>
                             </div>
                             <p className="text-xs text-text-secondary mt-1 max-w-xl leading-relaxed">
-                                This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.
+                                {missingApprovalFields.length > 0
+                                    ? "Complete all required fields below (including Hourly Rate) so the Approve Profile button appears."
+                                    : <>This employee has submitted their profile for admin review. Verify their details, set their marketplace rates, and click <strong>Approve Profile</strong> to mark them ready.</>}
                             </p>
+                            {missingApprovalFields.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 mt-2">
+                                    {missingApprovalFields.map((field) => (
+                                        <span key={field} className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/80 text-amber-900 border border-amber-300/70">
+                                            • {field}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
