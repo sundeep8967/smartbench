@@ -717,10 +717,6 @@ export async function updateMarketplacePreferencesAction(data: {
     }
     // -----------------------------------------------------------
 
-    revalidatePath("/app/profile");
-    revalidatePath(`/app/employee/${effectiveUserId}`);
-    revalidatePath("/app/employees");
-    revalidatePath("/app/marketplace");
     return { success: true };
     } catch (err: any) {
         return { error: err?.message || "Failed to update marketplace preferences." };

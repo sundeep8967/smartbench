@@ -339,6 +339,26 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
             return;
         }
 
+        const prevSavedData = savedData;
+        const nextSavedData = {
+            travelRadius,
+            earliestStartTime,
+            latestEndTime,
+            toolsEquipment,
+            aboutMe,
+            sameDayOptIn,
+            sameDayNoticeHours,
+            longTermEligible,
+        };
+
+        // Optimistically commit saved state so Save Changes disables immediately
+        setSavedData(nextSavedData);
+        onDirtyChange?.(false);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
+            window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
+        }
+
         try {
             const res = await updateMarketplacePreferencesAction({
                 worker_id: targetUserId,
@@ -352,27 +372,24 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                 long_term_eligible: longTermEligible,
             });
             if (res && 'error' in res && res.error) {
+                setSavedData(prevSavedData);
+                onDirtyChange?.(true);
+                if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: true } }));
+                    window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: true } }));
+                }
                 toast({ title: "Save failed", description: res.error, variant: "destructive" });
                 return;
             }
             toast({ title: "Preferences updated", description: "Your marketplace preferences have been saved.", variant: "success" });
-            setSavedData({
-                travelRadius,
-                earliestStartTime,
-                latestEndTime,
-                toolsEquipment,
-                aboutMe,
-                sameDayOptIn,
-                sameDayNoticeHours,
-                longTermEligible,
-            });
-            onDirtyChange?.(false);
-            if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: false } }));
-                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: false } }));
-            }
             onSaveSuccess?.();
         } catch (err: any) {
+            setSavedData(prevSavedData);
+            onDirtyChange?.(true);
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("profileDirtyStatus", { detail: { isDirty: true } }));
+                window.dispatchEvent(new CustomEvent("employeeProfileDirtyStatus", { detail: { isDirty: true } }));
+            }
             toast({ title: "Save failed", description: err.message, variant: "destructive" });
         } finally {
             setLoading(false);

@@ -208,15 +208,6 @@ export function Header() {
     setIsRejectingEmployee(false);
   }, [pathname, settingsTab]);
 
-  // Safety watchdog: ensure isProfileSaving never stays stuck indefinitely
-  useEffect(() => {
-    if (!isProfileSaving) return;
-    const timer = setTimeout(() => {
-      setIsProfileSaving(false);
-    }, 8000);
-    return () => clearTimeout(timer);
-  }, [isProfileSaving]);
-
   // Listen for profile approval submission results to reset spinner
   useEffect(() => {
     const handleApprovalDone = () => setIsSubmittingApproval(false);
