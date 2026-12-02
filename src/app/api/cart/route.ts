@@ -166,10 +166,53 @@ export async function GET(request: NextRequest) {
             .in('user_id', employeeIds)
             .eq('status', 'Active');
 
+        const lenderCompanyIds = [...new Set((lenderMembers || []).map((lm: any) => lm.company_id).filter(Boolean))];
+        const companyStatsMap = new Map<string, { total_bookings: number; total_shifts: number }>();
+
+        if (lenderCompanyIds.length > 0) {
+            const { data: lenderBookings } = await (adminSupabase
+                .from('bookings') as any)
+                .select('id, lender_company_id')
+                .in('lender_company_id', lenderCompanyIds)
+                .neq('status', 'Cancelled');
+
+            const bookingCompanyMap = new Map<string, string>();
+            for (const b of lenderBookings || []) {
+                const cid = b.lender_company_id;
+                bookingCompanyMap.set(b.id, cid);
+                const cur = companyStatsMap.get(cid) || { total_bookings: 0, total_shifts: 0 };
+                cur.total_bookings += 1;
+                companyStatsMap.set(cid, cur);
+            }
+
+            const bookingIds = Array.from(bookingCompanyMap.keys());
+            if (bookingIds.length > 0) {
+                const { data: lenderEntries } = await (adminSupabase
+                    .from('time_entries') as any)
+                    .select('booking_id')
+                    .in('booking_id', bookingIds)
+                    .not('clock_out', 'is', null);
+
+                for (const te of lenderEntries || []) {
+                    const cid = bookingCompanyMap.get(te.booking_id);
+                    if (cid) {
+                        const cur = companyStatsMap.get(cid) || { total_bookings: 0, total_shifts: 0 };
+                        cur.total_shifts += 1;
+                        companyStatsMap.set(cid, cur);
+                    }
+                }
+            }
+        }
+
         const lenderCompanyMap = new Map<string, any>();
         (lenderMembers || []).forEach((lm: any) => {
             if (lm.companies) {
-                lenderCompanyMap.set(lm.user_id, lm.companies);
+                const stats = companyStatsMap.get(lm.company_id) || { total_bookings: 0, total_shifts: 0 };
+                lenderCompanyMap.set(lm.user_id, {
+                    ...lm.companies,
+                    total_bookings: stats.total_bookings,
+                    total_shifts: stats.total_shifts,
+                });
             }
         });
 
