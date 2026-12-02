@@ -752,3 +752,112 @@ export async function submitManualTimesheetForBookingAction(params: {
     if (error) throw new Error(error.message);
     revalidatePath("/app/time-clock");
 }
+
+export async function reportSickAction(params: {
+    bookingId: string;
+    projectId?: string | null;
+    reason?: string;
+}) {
+    try {
+        const supabase = await createClient();
+        const adminSupabase = await createAdminClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return { error: "Unauthorized" };
+
+        const member = await getTenantContext(supabase, user.id);
+        if (!member) return { error: "No active company membership" };
+
+        const { data: booking } = await (adminSupabase
+            .from('bookings') as any)
+            .select('id, worker_id, project_id, lender_company_id, primary_site_contact_id, ot_terms_snapshot, project:projects(name)')
+            .eq('id', params.bookingId)
+            .maybeSingle();
+
+        if (!booking || booking.worker_id !== user.id) {
+            return { error: "Booking not found or not authorized" };
+        }
+
+        const nowIso = new Date().toISOString();
+        const todayDateStr = nowIso.split("T")[0];
+        const todayStartIso = `${todayDateStr}T00:00:00.000Z`;
+
+        // Duplicate guard: prevent multiple Reported_Sick entries for the same booking today
+        const { data: existingSick } = await (adminSupabase
+            .from('time_entries') as any)
+            .select('id')
+            .eq('booking_id', params.bookingId)
+            .eq('user_id', user.id)
+            .eq('status', 'Reported_Sick')
+            .gte('clock_in', todayStartIso)
+            .limit(1);
+
+        if (existingSick && existingSick.length > 0) {
+            return { error: "You have already reported sick for this shift today." };
+        }
+
+        const reasonText = params.reason?.trim() || "Worker reported unavailable due to illness.";
+
+        const { error } = await (adminSupabase
+            .from('time_entries') as any)
+            .insert({
+                user_id: user.id,
+                company_id: member.company_id,
+                booking_id: params.bookingId,
+                project_id: params.projectId || booking.project_id || null,
+                clock_in: nowIso,
+                clock_out: nowIso,
+                status: 'Reported_Sick',
+                notes: `[Reported Sick - ${todayDateStr}] ${reasonText}`,
+            });
+
+        if (error) return { error: error.message };
+
+        // Notify lending company admins/managers and assigned site supervisor (best-effort)
+        try {
+            const { data: workerRow } = await (adminSupabase.from('users') as any)
+                .select('full_name')
+                .eq('id', user.id)
+                .maybeSingle();
+            const workerName = workerRow?.full_name || "A worker";
+            const projectName = booking.project?.name || "scheduled shift";
+
+            const recipientIds = new Set<string>();
+            const supervisorId = booking.ot_terms_snapshot?.assigned_supervisor_id || booking.primary_site_contact_id;
+            if (supervisorId && supervisorId !== user.id) {
+                recipientIds.add(supervisorId);
+            }
+
+            if (booking.lender_company_id) {
+                const { data: lenderMembers } = await (adminSupabase.from('company_members') as any)
+                    .select('user_id, roles')
+                    .eq('company_id', booking.lender_company_id)
+                    .eq('status', 'Active');
+                for (const lm of lenderMembers || []) {
+                    const rolesLower = ((lm.roles || []) as string[]).map((r: string) => String(r).toLowerCase());
+                    if (lm.user_id !== user.id && rolesLower.some((r: string) => ['admin', 'superadmin', 'manager'].includes(r))) {
+                        recipientIds.add(lm.user_id);
+                    }
+                }
+            }
+
+            if (recipientIds.size > 0) {
+                await (adminSupabase.from('notifications') as any).insert(
+                    Array.from(recipientIds).map((uid) => ({
+                        user_id: uid,
+                        title: "Worker Reported Sick",
+                        message: `${workerName} reported sick for ${projectName} (${todayDateStr}): ${reasonText}`,
+                        type: "warning",
+                        is_read: false,
+                    }))
+                );
+            }
+        } catch (notifErr) {
+            console.error("Failed to send sick report notifications:", notifErr);
+        }
+
+        revalidatePath("/app/time-clock");
+        return { success: true };
+    } catch (err: any) {
+        return { error: err?.message || "Failed to report absence." };
+    }
+}
