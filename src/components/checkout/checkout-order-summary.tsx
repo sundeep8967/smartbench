@@ -197,16 +197,16 @@ export function CheckoutOrderSummary({
                                         <button
                                             type="button"
                                             onClick={() => toggleLender(lender.id, idx)}
-                                            className="w-full flex items-center justify-between text-left group hover:opacity-80 transition-opacity py-0.5 focus:outline-none"
+                                            className="w-full flex items-start justify-between text-left group hover:opacity-80 transition-opacity py-0.5 focus:outline-none"
                                             aria-expanded={expanded}
                                         >
-                                            <div className="flex items-center gap-1.5 font-bold text-xs text-gray-900 uppercase tracking-wide truncate pr-2">
+                                            <div className="flex items-start gap-1.5 font-bold text-xs text-gray-900 uppercase tracking-wide pr-2 leading-snug">
                                                 {expanded ? (
-                                                    <ChevronDown size={14} className="text-gray-600 shrink-0" />
+                                                    <ChevronDown size={14} className="text-gray-600 shrink-0 mt-0.5" />
                                                 ) : (
-                                                    <ChevronRight size={14} className="text-gray-600 shrink-0" />
+                                                    <ChevronRight size={14} className="text-gray-600 shrink-0 mt-0.5" />
                                                 )}
-                                                <span className="truncate">
+                                                <span>
                                                     {lender.name} ({lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural})
                                                 </span>
                                             </div>
@@ -215,8 +215,8 @@ export function CheckoutOrderSummary({
                                             </span>
                                         </button>
                                     ) : (
-                                        <div className="flex items-center justify-between py-0.5 font-bold text-xs text-gray-900 uppercase tracking-wide">
-                                            <span className="truncate pr-2">
+                                        <div className="flex items-start justify-between py-0.5 font-bold text-xs text-gray-900 uppercase tracking-wide leading-snug">
+                                            <span className="pr-2">
                                                 {lender.name} ({lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural})
                                             </span>
                                             <span className="font-bold text-xs text-gray-900 shrink-0">
