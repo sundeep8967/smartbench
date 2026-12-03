@@ -903,16 +903,23 @@ describe('TimeClockClient', () => {
     });
 
     it('should render STATE H (SHIFT COMPLETED): metric boxes, Completed Shift card, and locked timesheet without edit icons or orange banner', () => {
-        const completedBreaksNotes = '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:30:00.000Z","duration_minutes":30}]]';
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const clockInIso = new Date(now.getTime() - 9.5 * 3600 * 1000).toISOString();
+        const clockOutIso = new Date(now.getTime() - 1 * 3600 * 1000).toISOString();
+        const breakStartIso = new Date(now.getTime() - 5 * 3600 * 1000).toISOString();
+        const breakEndIso = new Date(now.getTime() - 4.5 * 3600 * 1000).toISOString();
+        const completedBreaksNotes = `[BREAKS_JSON:${JSON.stringify([{ start: breakStartIso, end: breakEndIso, duration_minutes: 30 }])}]`;
         const completedShift: any = {
             id: 'shift-h',
-            clock_in: '2026-11-08T07:00:00.000Z',
-            clock_out: '2026-11-08T15:30:00.000Z',
+            clock_in: clockInIso,
+            clock_out: clockOutIso,
             break_start: null,
-            break_end: '2026-11-08T10:30:00.000Z',
+            break_end: breakEndIso,
             total_break_minutes: 30,
             worked_hours: 8.0,
-            status: 'Pending_Verification',
+            status: 'Verified',
             notes: completedBreaksNotes,
             project: { id: 'p1', name: 'Wegier Kitchen' },
         };
@@ -923,8 +930,14 @@ describe('TimeClockClient', () => {
                 recentShifts={[completedShift]}
                 activeBooking={{
                     ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
                     shift_start_time: '07:00:00',
                     shift_end_time: '15:30:00',
+                    access_window: {
+                        open: new Date(now.getTime() - 10.5 * 3600 * 1000).toISOString(),
+                        close: new Date(now.getTime() + 3 * 3600 * 1000).toISOString(),
+                    },
                 }}
                 todayTimeEntry={completedShift}
                 breakPolicy={null}
@@ -946,13 +959,104 @@ describe('TimeClockClient', () => {
         // Completed Shift card beneath clock card
         expect(screen.getByText('Completed Shift')).toBeInTheDocument();
 
-        // Today's Timesheet is locked with Pending Review status
+        // Today's Timesheet is locked with Verified badge, without the extra green alert box
         expect(screen.getByText(/today's timesheet/i)).toBeInTheDocument();
-        expect(screen.getByText('Pending Review')).toBeInTheDocument();
+        expect(screen.getByText(/Verified/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Verified by supervisor — no further edits allowed/i)).not.toBeInTheDocument();
 
         // No orange review banner or break footer
         expect(screen.queryByText(/awaiting supervisor review/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/total break time recorded/i)).not.toBeInTheDocument();
+    });
+
+    it('should expire Shift Completed state > 4 hours after shift end and revert to State A (No Scheduled Shifts) when no future days remain', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const yesterday = new Date(now.getTime() - 24 * 3600 * 1000);
+        const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+        const clockInIso = new Date(now.getTime() - 23 * 3600 * 1000).toISOString();
+        const clockOutIso = new Date(now.getTime() - 19 * 3600 * 1000).toISOString();
+        const completedOldShift: any = {
+            id: 'shift-h-expired',
+            booking_id: 'booking-1',
+            clock_in: clockInIso,
+            clock_out: clockOutIso,
+            total_break_minutes: 15,
+            status: 'Verified',
+            project: { id: 'p1', name: 'House Remodel' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[completedOldShift]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: yesterdayStr,
+                    end_date: yesterdayStr,
+                    shift_start_time: '12:15:00',
+                    shift_end_time: '16:15:00',
+                }}
+                todayTimeEntry={completedOldShift}
+                breakPolicy={null}
+                totalHoursWorkedToday={3.8}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText('No Scheduled Shifts')).toBeInTheDocument();
+        expect(screen.queryByText('Shift Completed')).not.toBeInTheDocument();
+    });
+
+    it('should expire Day 1 Shift Completed state > 4 hours after shift end and revert to State B on a multi-day booking', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000);
+        const tomorrowStr = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`;
+        const fiveHoursAgoEnd = new Date(now.getTime() - 5 * 3600 * 1000);
+        const nineHoursAgoStart = new Date(now.getTime() - 9 * 3600 * 1000);
+        // Only run day-2 multi-day State B assertion cleanly when fiveHoursAgoEnd is on the same calendar date or yesterday
+        const clockOutIso = fiveHoursAgoEnd.toISOString();
+        const clockInIso = nineHoursAgoStart.toISOString();
+
+        const completedDay1: any = {
+            id: 'shift-day1-expired',
+            booking_id: 'booking-1',
+            clock_in: clockInIso,
+            clock_out: clockOutIso,
+            total_break_minutes: 0,
+            status: 'Verified',
+            project: { id: 'p1', name: 'House Remodel' },
+        };
+
+        const endStr = `${pad(fiveHoursAgoEnd.getHours())}:${pad(fiveHoursAgoEnd.getMinutes())}:00`;
+        const startStr = `${pad(nineHoursAgoStart.getHours())}:${pad(nineHoursAgoStart.getMinutes())}:00`;
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[completedDay1]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: tomorrowStr,
+                    shift_start_time: startStr,
+                    shift_end_time: endStr,
+                    worker_signed: true,
+                }}
+                todayTimeEntry={completedDay1}
+                breakPolicy={null}
+                totalHoursWorkedToday={4}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.queryByText('Shift Completed')).not.toBeInTheDocument();
+        expect(screen.getByText('Next Scheduled Shift')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /report as sick/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /clock in/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /i'm here/i })).not.toBeInTheDocument();
     });
 
     it('should render Shift Cancelled state (no billable hours, no timesheet, Cancelled Shift card) when Reported_Sick within shift + 4h window', () => {

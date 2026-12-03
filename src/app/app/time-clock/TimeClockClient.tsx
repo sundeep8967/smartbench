@@ -826,9 +826,12 @@ export default function TimeClockClient({
         }) || null;
     }, [optimisticActiveShift, todayTimeEntry, recentShifts, currentTimeMs]);
 
-    // Cancelled Shift state stays visible during the shift and up to 4 hours after scheduled shift end (§ report-sick window)
-    const cancelledWindowEndMs = useMemo(() => {
-        if (activeBooking?.access_window?.close) {
+    // Shared helper: computes 4 hours after the end of a shift (used to expire both Shift Cancelled and Shift Completed views)
+    const getPostShiftWindowEndMs = (
+        entry?: { clock_in?: string | null; clock_out?: string | null } | null,
+        preferEntryEnd = false
+    ): number | null => {
+        if (activeBooking?.access_window?.close && !preferEntryEnd) {
             const closeMs = new Date(activeBooking.access_window.close).getTime();
             if (!isNaN(closeMs)) return closeMs;
         }
@@ -836,31 +839,56 @@ export default function TimeClockClient({
             const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
             if (endMins !== null) {
                 const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
-                const anchor = cancelledEntryToday?.clock_in ? new Date(cancelledEntryToday.clock_in) : new Date(currentTimeMs);
+                const anchor = entry?.clock_in ? new Date(entry.clock_in) : new Date(currentTimeMs);
                 const schedEnd = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), Math.floor(endMins / 60), endMins % 60, 0, 0);
                 if (startMins !== null && endMins <= startMins) {
                     schedEnd.setDate(schedEnd.getDate() + 1);
                 }
-                return schedEnd.getTime() + 4 * 60 * 60 * 1000;
+                const clockOutMs = entry?.clock_out ? new Date(entry.clock_out).getTime() : NaN;
+                const endRefMs = preferEntryEnd && !isNaN(clockOutMs)
+                    ? Math.max(schedEnd.getTime(), clockOutMs)
+                    : schedEnd.getTime();
+                return endRefMs + 4 * 60 * 60 * 1000;
             }
         }
+        if (preferEntryEnd && entry?.clock_out) {
+            const clockOutMs = new Date(entry.clock_out).getTime();
+            if (!isNaN(clockOutMs)) return clockOutMs + 4 * 60 * 60 * 1000;
+        }
+        if (activeBooking?.access_window?.close) {
+            const closeMs = new Date(activeBooking.access_window.close).getTime();
+            if (!isNaN(closeMs)) return closeMs;
+        }
         return null;
-    }, [activeBooking, cancelledEntryToday, currentTimeMs]);
+    };
 
-    const hasCancelledShiftRecord = Boolean(!optimisticActiveShift && (justReportedSick || cancelledEntryToday));
-    const isWithinCancelledWindow = cancelledWindowEndMs === null ? true : currentTimeMs <= cancelledWindowEndMs;
-
-    const isShiftCancelledToday = hasCancelledShiftRecord && isWithinCancelledWindow;
-
-    const isCancelledShiftExpired = useMemo(() => {
-        if (!hasCancelledShiftRecord || isWithinCancelledWindow) return false;
+    const isPostShiftRecordExpiredForBooking = (hasRecord: boolean, isWithinWindow: boolean): boolean => {
+        if (!hasRecord || isWithinWindow) return false;
         if (!activeBooking) return true;
         const now = new Date(currentTimeMs);
         const pad = (n: number) => String(n).padStart(2, "0");
         const todayDateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
         const bookingEndDate = activeBooking.end_date || activeBooking.start_date;
         return !bookingEndDate || todayDateStr >= bookingEndDate;
-    }, [hasCancelledShiftRecord, isWithinCancelledWindow, activeBooking, currentTimeMs]);
+    };
+
+    // Cancelled Shift state stays visible during the shift and up to 4 hours after scheduled shift end (§ report-sick window)
+    const cancelledWindowEndMs = useMemo(
+        () => getPostShiftWindowEndMs(cancelledEntryToday, false),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [activeBooking, cancelledEntryToday, currentTimeMs]
+    );
+
+    const hasCancelledShiftRecord = Boolean(!optimisticActiveShift && (justReportedSick || cancelledEntryToday));
+    const isWithinCancelledWindow = cancelledWindowEndMs === null ? true : currentTimeMs <= cancelledWindowEndMs;
+
+    const isShiftCancelledToday = hasCancelledShiftRecord && isWithinCancelledWindow;
+
+    const isCancelledShiftExpired = useMemo(
+        () => isPostShiftRecordExpiredForBooking(hasCancelledShiftRecord, isWithinCancelledWindow),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [hasCancelledShiftRecord, isWithinCancelledWindow, activeBooking, currentTimeMs]
+    );
 
     // Compute effective completed hours worked today so it doesn't show 0.0h if page has not reloaded
     const displayWorkedHours = useMemo(() => {
@@ -890,24 +918,49 @@ export default function TimeClockClient({
         return Math.round((breakMins / 60) * 10) / 10;
     }, [completedShiftFallback, todayTimeEntry, recentShifts]);
 
-    const isShiftCompletedToday = useMemo(() => {
-        // If currently in an active shift or shift was reported sick/cancelled today, it is not completed
+    const completedEntryForWindow = useMemo(() => {
+        if (optimisticActiveShift || isShiftCancelledToday) return null;
+        if (completedShiftFallback) return completedShiftFallback;
+        if (todayTimeEntry && todayTimeEntry.clock_out && !NON_WORKED_STATUSES.includes(todayTimeEntry.status)) {
+            return todayTimeEntry;
+        }
+        const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        return (recentShifts || []).find(s => {
+            if (!s.clock_out || NON_WORKED_STATUSES.includes(s.status)) return false;
+            if (activeBooking?.id && (s as any).booking_id === activeBooking.id) return true;
+            const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            return shiftDateStr === localTodayDateString;
+        }) || null;
+    }, [optimisticActiveShift, isShiftCancelledToday, completedShiftFallback, todayTimeEntry, recentShifts, activeBooking?.id, currentTimeMs]);
+
+    const hasCompletedShiftRecord = useMemo(() => {
         if (optimisticActiveShift || isShiftCancelledToday) return false;
         if (justClockedOut || completedShiftFallback) return true;
         if (todayTimeEntry && todayTimeEntry.clock_out && !NON_WORKED_STATUSES.includes(todayTimeEntry.status)) return true;
         if (totalHoursWorkedToday > 0) return true;
-
-        // Check recent shifts: if any completed shift occurred today (local calendar date matching today)
-        const localTodayDateString = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-        const hasRecentShiftCompletedToday = (recentShifts || []).some(s => {
+        const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        return (recentShifts || []).some(s => {
             if (!s.clock_out || NON_WORKED_STATUSES.includes(s.status)) return false;
             const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
             return shiftDateStr === localTodayDateString;
         });
-        if (hasRecentShiftCompletedToday) return true;
+    }, [optimisticActiveShift, isShiftCancelledToday, justClockedOut, completedShiftFallback, todayTimeEntry, totalHoursWorkedToday, recentShifts, currentTimeMs]);
 
-        return false;
-    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, isShiftCancelledToday, justClockedOut, completedShiftFallback, recentShifts]);
+    const completedWindowEndMs = useMemo(
+        () => getPostShiftWindowEndMs(completedEntryForWindow, true),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [activeBooking, completedEntryForWindow, currentTimeMs]
+    );
+
+    const isWithinCompletedWindow = completedWindowEndMs === null ? true : currentTimeMs <= completedWindowEndMs;
+
+    const isShiftCompletedToday = hasCompletedShiftRecord && isWithinCompletedWindow;
+
+    const isCompletedShiftExpired = useMemo(
+        () => isPostShiftRecordExpiredForBooking(hasCompletedShiftRecord, isWithinCompletedWindow),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [hasCompletedShiftRecord, isWithinCompletedWindow, activeBooking, currentTimeMs]
+    );
 
     const effectiveTodayEntry = useMemo(() => {
         // Priority 1: If worker just clocked out or ended shift early in this session, completedShiftFallback is the ground truth
@@ -1528,7 +1581,7 @@ export default function TimeClockClient({
 
     // ─── Render ───────────────────────────────────────────────────────────────
 
-    const isTotallyEmpty = !optimisticActiveShift && (!activeBooking || isCancelledShiftExpired);
+    const isTotallyEmpty = !optimisticActiveShift && (!activeBooking || isCancelledShiftExpired || isCompletedShiftExpired);
 
     return (
         <div className="w-full space-y-dynamic">
