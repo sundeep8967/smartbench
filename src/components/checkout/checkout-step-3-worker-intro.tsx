@@ -29,8 +29,8 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                     const yearsExp = item.employee_roles?.[0]?.years_of_experience ?? workerProfile.years_of_experience;
                     const expString = yearsExp !== undefined && yearsExp !== null && yearsExp !== "" ? `${yearsExp} Yrs Exp` : null;
 
-                    const totalBookings = workerProfile.total_bookings ?? (workerProfile.total_shifts ? Math.max(1, Math.round(workerProfile.total_shifts / 5)) : 12);
-                    const totalShifts = workerProfile.total_shifts ?? 48;
+                    const totalBookings = workerProfile.total_bookings ?? 0;
+                    const totalShifts = workerProfile.total_shifts ?? 0;
                     const rating = Number(workerProfile.rating || 5.0).toFixed(1);
 
                     const reviews = [

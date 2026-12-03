@@ -268,7 +268,7 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(screen.queryByText(/Competent Person designations are employer-specific/i)).not.toBeInTheDocument();
     });
 
-    it("Step 3 (Credentials): falls back to sample PDFs and 'View License'/'View Certificate' when document_url is missing", () => {
+    it("Step 3 (Credentials): shows 'Digital record on file' and hides View License/Certificate links when document_url is missing", () => {
         const workerWithoutDocs = [
             {
                 id: "item-no-docs",
@@ -308,16 +308,12 @@ describe("Checkout Steps Layout Spacing", () => {
         // Header and avatar check
         expect(screen.getByText(/JON WEGIER/i)).toBeInTheDocument();
 
-        // License link fallback
-        const licenseLink = screen.getByRole("link", { name: /View License/i });
-        expect(licenseLink).toHaveAttribute("href", "/sample-license.pdf");
+        // Should NOT render fake sample PDF links
+        expect(screen.queryByRole("link", { name: /View License/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /View Certificate/i })).not.toBeInTheDocument();
 
-        // OSHA certificate link fallback
-        const certLink = screen.getByRole("link", { name: /View Certificate/i });
-        expect(certLink).toHaveAttribute("href", "/sample-osha.pdf");
-
-        // "Digital record on file" should NOT appear
-        expect(screen.queryByText(/Digital record on file/i)).not.toBeInTheDocument();
+        // Should display "Digital record on file" for both
+        expect(screen.getAllByText(/Digital record on file/i)).toHaveLength(2);
     });
 
     it("Step 3 (Credentials): renders employer designation notice only when designation exists", () => {

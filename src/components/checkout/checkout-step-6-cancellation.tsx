@@ -125,11 +125,17 @@ export function CheckoutStep6Cancellation({
             const tierKey = comp.cancellation_tier_id || "tier_level_2";
             const tierMeta = TIER_SCHEDULES[tierKey] || TIER_SCHEDULES.tier_level_2;
             const policyName = comp.cancellation_tier_name || tierMeta.name;
+            const resolvedSchedule = Array.isArray(comp.cancellation_schedule) && comp.cancellation_schedule.length > 0
+                ? comp.cancellation_schedule
+                : tierMeta.schedule;
+            const minNoticeHours = comp.min_notice_hours ?? tierMeta.min_notice_hours;
+            const standardThreshold = comp.min_notice_hours ? `${comp.min_notice_hours} hours` : tierMeta.standard_notice_threshold;
+            const lateThreshold = comp.min_notice_hours ? `under ${comp.min_notice_hours} hours` : tierMeta.late_notice_threshold;
 
             const recallNotice = comp.long_term_recall_notice_days
                 ? `${comp.long_term_recall_notice_days * 24} Hours (${comp.long_term_recall_notice_days} Days)`
-                : comp.min_notice_hours
-                ? `${comp.min_notice_hours} Hours`
+                : minNoticeHours
+                ? `${minNoticeHours} Hours`
                 : "24 Hours";
 
             companiesMap.set(compId, {
@@ -140,9 +146,9 @@ export function CheckoutStep6Cancellation({
                 is_ongoing: isOngoing,
                 has_weather_dependent: isWeather,
                 weather_conditions: weatherCond ? [weatherCond] : [],
-                standard_threshold: tierMeta.standard_notice_threshold,
-                late_threshold: tierMeta.late_notice_threshold,
-                schedule: tierMeta.schedule,
+                standard_threshold: standardThreshold,
+                late_threshold: lateThreshold,
+                schedule: resolvedSchedule,
             });
         } else {
             const existing = companiesMap.get(compId);

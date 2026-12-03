@@ -104,19 +104,16 @@ export function ListEmployeeDialog({
 
             if (onlyAvailability) return;
 
-            const [companyRes, tiersRes] = await Promise.all([
+            const [companyRes, tiersJson] = await Promise.all([
                 (supabase.from("companies") as any)
                     .select("minimum_shift_length_hours, trial_policy, no_show_fee_hours, cancellation_tier_id")
                     .eq("id", member.company_id)
                     .maybeSingle(),
-                (supabase as any)
-                    .from("cancellation_tiers")
-                    .select("id, name, min_notice_hours, fee_percent_gt_72h, fee_percent_48_72h, fee_percent_24_48h, fee_percent_12_24h, fee_percent_lt_12h")
-                    .order("sort_order", { ascending: true }),
+                fetch("/api/cancellation-tiers").then((r) => (r.ok ? r.json() : { tiers: [] })).catch(() => ({ tiers: [] })),
             ]);
 
             const comp = companyRes.data;
-            const tiers: CancellationTier[] = (tiersRes.data as any[]) || [];
+            const tiers: CancellationTier[] = (tiersJson?.tiers as any[]) || [];
             setCancellationTiers(tiers);
 
             setMinShiftLength(Number(avail?.minimum_shift_length_hours ?? comp?.minimum_shift_length_hours ?? defaultMinShiftLength ?? 8));
