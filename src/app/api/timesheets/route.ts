@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { releasePayoutForTimeEntry } from "@/lib/services/payout";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 import { sweepExpiredTimesheets } from "@/lib/services/timesheet-auto-approve";
+import { resolveBreakPolicy } from "@/lib/utils/break-policy";
 
 // GET — fetch time entries for verification (admin view)
 export async function GET(request: NextRequest) {
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
             shift_end_time,
             disruption_status,
             contest_deadline_at,
-            lender:companies!bookings_lender_company_id_fkey(name),
+            lender:companies!bookings_lender_company_id_fkey(name, break_policy_type, break_duration_minutes, break_required_after_hours, lunch_policy_type, lunch_duration_minutes, lunch_required_after_hours),
             borrower:companies!bookings_borrower_company_id_fkey(name)
         `)
         .or(`lender_company_id.eq.${member.company_id},borrower_company_id.eq.${member.company_id}`);
@@ -151,6 +152,7 @@ export async function GET(request: NextRequest) {
                 shift_end_time: (b as any)?.shift_end_time,
                 lender_name: (b.lender as any)?.name,
                 borrower_name: (b.borrower as any)?.name,
+                lender_break_policy: resolveBreakPolicy(b.lender as any, null),
             } : null,
         };
     });

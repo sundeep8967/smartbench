@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SupervisorJobsiteDashboard, type SupervisorJobsiteWorker } from "../time-clock/SupervisorJobsiteDashboard";
 import { isBookingActiveInNext12Hours } from "@/lib/utils/booking-active-window";
 import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
+import { resolveBreakPolicy } from "@/lib/utils/break-policy";
 
 export const metadata = {
     title: "Supervisor | SmartBench",
@@ -119,18 +120,24 @@ export default async function SupervisorPage() {
             .or(`status.eq.Active,clock_in.gte.${twentyFourHoursAgo},created_at.gte.${twentyFourHoursAgo}`)
             .order('clock_in', { ascending: false });
 
-        // Fetch break & lunch policies for lender companies
+        // Fetch break & lunch policies for lender companies (override table + primary settings on companies)
         let policiesByCompany: Record<string, any> = {};
         if (lenderCompanyIds.length > 0) {
-            const { data: policies } = await adminSupabase
-                .from('company_break_lunch_policies')
-                .select('*')
-                .in('company_id', lenderCompanyIds);
-            if (policies) {
-                policies.forEach((p: any) => {
-                    policiesByCompany[p.company_id] = p;
-                });
-            }
+            const [{ data: policies }, { data: lenderCompanies }] = await Promise.all([
+                adminSupabase
+                    .from('company_break_lunch_policies')
+                    .select('*')
+                    .in('company_id', lenderCompanyIds),
+                adminSupabase
+                    .from('companies')
+                    .select('id, break_policy_type, break_duration_minutes, break_required_after_hours, lunch_policy_type, lunch_duration_minutes, lunch_required_after_hours')
+                    .in('id', lenderCompanyIds),
+            ]);
+            const overrideMap = new Map((policies || []).map((p: any) => [p.company_id, p]));
+            const companyMap = new Map((lenderCompanies || []).map((c: any) => [c.id, c]));
+            lenderCompanyIds.forEach((cid) => {
+                policiesByCompany[cid] = resolveBreakPolicy(companyMap.get(cid), overrideMap.get(cid));
+            });
         }
 
         // Fetch safety orientation completions, worker on-site arrival check-ins ("I'm Here"), and early start requests

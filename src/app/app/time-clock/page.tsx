@@ -2,6 +2,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import TimeClockClient from "./TimeClockClient";
 import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
+import { resolveBreakPolicy, calcNonBillableBreakMinutes } from "@/lib/utils/break-policy";
 
 export default async function TimeClockPage({
     searchParams,
@@ -200,6 +201,7 @@ export default async function TimeClockPage({
 
     if (resolvedBookingRes.data) {
         const booking = resolvedBookingRes.data as any;
+        const adminSupabase = await createAdminClient();
 
         // ── Access Window Logic ────────────────────────────────────────────────
         // If the booking has shift_start_time and shift_end_time, enforce a window:
@@ -232,17 +234,17 @@ export default async function TimeClockPage({
                 .gte('clock_in', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
                 .order('clock_in', { ascending: false }),
 
-            // Lender's break/lunch policy (may be empty)
-            supabase
+            // Lender's break/lunch policy override (may be empty)
+            adminSupabase
                 .from('company_break_lunch_policies')
                 .select('*')
                 .eq('company_id', booking.lender_company_id)
                 .maybeSingle(),
 
-            // Lender company name
-            supabase
+            // Lender company name & primary break policy columns saved by Company Settings > Breaks
+            adminSupabase
                 .from('companies')
-                .select('name')
+                .select('name, break_policy_type, break_duration_minutes, break_required_after_hours, lunch_policy_type, lunch_duration_minutes, lunch_required_after_hours')
                 .eq('id', booking.lender_company_id)
                 .maybeSingle(),
 
@@ -281,7 +283,7 @@ export default async function TimeClockPage({
             return s.booking_id === booking.id && withinCurrentPostShiftWindow && (Date.now() - new Date(s.clock_out).getTime()) <= 4 * 60 * 60 * 1000;
         });
         todayTimeEntry = matchingEntriesToday[0] || fallbackRecent || null;
-        breakPolicy = policyRes.data;
+        breakPolicy = resolveBreakPolicy(companyRes.data, policyRes.data);
         lenderCompanyName = companyRes.data?.name ?? null;
         todayOvertimeRequests = (overtimeReqRes.data as any[]) || [];
     }
@@ -304,7 +306,7 @@ export default async function TimeClockPage({
     if (resolvedBookingRes.data) {
         const { data: allTodayEntries } = await supabase
             .from('time_entries')
-            .select('clock_in, clock_out, total_break_minutes, status')
+            .select('clock_in, clock_out, total_break_minutes, status, notes')
             .eq('user_id', user.id)
             .gte('clock_in', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
             .not('clock_out', 'is', null);
@@ -328,9 +330,15 @@ export default async function TimeClockPage({
                 if (e.clock_in && e.clock_out) {
                     const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
                     if (diffMs <= 0) return;
+                    const nonBillableBreakMins = calcNonBillableBreakMinutes({
+                        totalBreakMinutes: e.total_break_minutes || 0,
+                        scheduledHours: scheduledShiftHours,
+                        policy: breakPolicy,
+                        notes: e.notes,
+                    });
                     const rawDur = Math.max(
                         0,
-                        Math.round(diffMs / 60000) - (e.total_break_minutes || 0)
+                        Math.round(diffMs / 60000) - nonBillableBreakMins
                     );
                     // Corner case: short shift under 6 mins counts as at least 6 mins (0.1h)
                     const dur = (diffMs > 0 && rawDur === 0) ? 6 : rawDur;

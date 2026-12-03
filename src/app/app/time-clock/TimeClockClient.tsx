@@ -32,6 +32,7 @@ import TimesheetPanel, {
 } from "./TimesheetPanel";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { BookingApprovalModal } from "@/components/bookings/booking-approval-modal";
+import { calcScheduledBreakBreakdown, calcNonBillableBreakMinutes, calcBillableAndNonBillableFromElapsed } from "@/lib/utils/break-policy";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -768,9 +769,15 @@ export default function TimeClockClient({
     const currentActualHoursWorked = useMemo(() => {
         if (!optimisticActiveShift?.clock_in) return 0;
         const shiftElapsedSeconds = Math.max(0, Math.floor((currentTimeMs - new Date(optimisticActiveShift.clock_in).getTime()) / 1000));
-        const totalMins = Math.max(0, Math.round((shiftElapsedSeconds / 60) - (optimisticActiveShift.total_break_minutes || 0)));
+        const nonBillableMins = calcNonBillableBreakMinutes({
+            totalBreakMinutes: optimisticActiveShift.total_break_minutes || 0,
+            scheduledHours: effectiveScheduledShiftHours,
+            policy: breakPolicy,
+            notes: optimisticActiveShift.notes,
+        });
+        const totalMins = Math.max(0, Math.round((shiftElapsedSeconds / 60) - nonBillableMins));
         return Math.max(0, Math.round((totalMins / 60) * 10) / 10);
-    }, [optimisticActiveShift, currentTimeMs]);
+    }, [optimisticActiveShift, currentTimeMs, effectiveScheduledShiftHours, breakPolicy]);
 
     // Check whether the shift is already past its scheduled end time
     const isPastScheduledEnd = useMemo(() => {
@@ -896,27 +903,38 @@ export default function TimeClockClient({
         if (completedShiftFallback?.worked_hours !== undefined && completedShiftFallback.worked_hours > 0) {
             return Math.round(completedShiftFallback.worked_hours * 10) / 10;
         }
-        if (totalHoursWorkedToday > 0) return totalHoursWorkedToday;
         const entry = completedShiftFallback || (todayTimeEntry?.clock_out ? todayTimeEntry : null) || (recentShifts && recentShifts[0]?.clock_out ? recentShifts[0] : null);
         if (entry && NON_WORKED_STATUSES.includes(entry.status)) return 0;
         if (entry?.clock_in && entry?.clock_out) {
             const diffMs = new Date(entry.clock_out).getTime() - new Date(entry.clock_in).getTime();
             if (diffMs <= 0) return 0;
-            const rawMins = Math.max(0, Math.round(diffMs / 60000) - (entry.total_break_minutes || 0));
+            const nonBillableMins = calcNonBillableBreakMinutes({
+                totalBreakMinutes: entry.total_break_minutes || 0,
+                scheduledHours: effectiveScheduledShiftHours,
+                policy: breakPolicy,
+                notes: entry.notes,
+            });
+            const rawMins = Math.max(0, Math.round(diffMs / 60000) - nonBillableMins);
             // Corner-case: If worker clocked in and out within < 6 minutes (e.g. testing or quick early exit),
             // diffMs > 0 should show at least 0.1h rather than 0.0h
             const mins = (diffMs > 0 && rawMins === 0) ? 6 : rawMins;
             return Math.max(0.1, Math.round((mins / 60) * 10) / 10);
         }
+        if (totalHoursWorkedToday > 0) return totalHoursWorkedToday;
         return 0;
-    }, [isShiftCancelledToday, totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts]);
+    }, [isShiftCancelledToday, totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts, effectiveScheduledShiftHours, breakPolicy]);
 
-    // Compute non-billable break hours (unpaid break/lunch minutes converted to hours)
+    // Compute non-billable break hours (ONLY unpaid break/lunch minutes converted to hours)
     const displayNonBillableHours = useMemo(() => {
         const entry = completedShiftFallback || (todayTimeEntry?.clock_out ? todayTimeEntry : null) || (recentShifts && recentShifts[0]?.clock_out ? recentShifts[0] : null);
-        const breakMins = entry?.total_break_minutes || 0;
-        return Math.round((breakMins / 60) * 10) / 10;
-    }, [completedShiftFallback, todayTimeEntry, recentShifts]);
+        const nonBillableMins = calcNonBillableBreakMinutes({
+            totalBreakMinutes: entry?.total_break_minutes || 0,
+            scheduledHours: effectiveScheduledShiftHours,
+            policy: breakPolicy,
+            notes: entry?.notes,
+        });
+        return Math.round((nonBillableMins / 60) * 10) / 10;
+    }, [completedShiftFallback, todayTimeEntry, recentShifts, effectiveScheduledShiftHours, breakPolicy]);
 
     const completedEntryForWindow = useMemo(() => {
         if (optimisticActiveShift || isShiftCancelledToday) return null;
@@ -2153,10 +2171,13 @@ export default function TimeClockClient({
                                                 return str.startsWith("0.") ? str.slice(1) : str;
                                             };
 
-                                            const sections = getBreakSections(effectiveScheduledShiftHours, breakPolicy);
-                                            const scheduledBreakMins = sections.reduce((sum, s) => sum + (s.durationMins || 0), 0);
-                                            const scheduledNonBillableHrs = scheduledBreakMins / 60;
-                                            const scheduledBillableHrs = Math.max(0, effectiveScheduledShiftHours - scheduledNonBillableHrs);
+                                            const {
+                                                scheduledNonBillableMins,
+                                                scheduledBillableMins,
+                                                sections,
+                                            } = calcScheduledBreakBreakdown(effectiveScheduledShiftHours, breakPolicy);
+                                            const scheduledNonBillableHrs = scheduledNonBillableMins / 60;
+                                            const scheduledBillableHrs = scheduledBillableMins / 60;
 
                                             let actualElapsedMins = 0;
                                             if (draftClockIn && draftClockOut) {
@@ -2167,8 +2188,30 @@ export default function TimeClockClient({
                                                     if (actualElapsedMins < 0) actualElapsedMins += 24 * 60;
                                                 }
                                             }
-                                            const actualNonBillableHrs = Math.max(0, draftBreakMins) / 60;
-                                            const actualBillableHrs = Math.max(0, actualElapsedMins - Math.max(0, draftBreakMins)) / 60;
+                                            const draftSlotMinutes = (["break1", "lunch", "break2"] as const)
+                                                .map((slotId) => {
+                                                    const { start, end } = draftBreakSlots[slotId];
+                                                    if (!start || !end) return 0;
+                                                    const [sh, sm] = start.split(":").map(Number);
+                                                    const [eh, em] = end.split(":").map(Number);
+                                                    if (isNaN(sh) || isNaN(eh)) return 0;
+                                                    let diff = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                                                    if (diff < 0) diff += 24 * 60;
+                                                    return Math.max(0, diff);
+                                                })
+                                                .filter((m) => m > 0);
+                                            const {
+                                                nonBillableMinutes: actualNonBillableMins,
+                                                billableMinutes: actualBillableMins,
+                                            } = calcBillableAndNonBillableFromElapsed({
+                                                elapsedMinutes: actualElapsedMins,
+                                                totalBreakMinutes: Math.max(0, draftBreakMins),
+                                                scheduledHours: effectiveScheduledShiftHours,
+                                                policy: breakPolicy,
+                                                recordedSlotMinutes: draftSlotMinutes,
+                                            });
+                                            const actualNonBillableHrs = actualNonBillableMins / 60;
+                                            const actualBillableHrs = actualBillableMins / 60;
 
                                             const handleBreakSlotChange = (
                                                 slotId: "break1" | "lunch" | "break2",

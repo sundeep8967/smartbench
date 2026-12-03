@@ -2,6 +2,7 @@ import { stripe } from '@/lib/stripe';
 import { createAdminClient } from '@/lib/supabase/server';
 import { calculateServiceFee } from './billing';
 import { generateAndSendLienWaiver } from './lien-waiver';
+import { resolveBreakPolicy, calcNonBillableBreakMinutes } from '@/lib/utils/break-policy';
 
 /**
  * Triggered when a timesheet is approved (manually or via auto-approval).
@@ -28,7 +29,17 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
           total_amount,
           service_fee_amount,
           stripe_payment_intent_id,
-          lender_company_id
+          lender_company_id,
+          shift_start_time,
+          shift_end_time,
+          lender_company:companies!bookings_lender_company_id_fkey(
+            break_policy_type,
+            break_duration_minutes,
+            break_required_after_hours,
+            lunch_policy_type,
+            lunch_duration_minutes,
+            lunch_required_after_hours
+          )
         )
       `)
             .eq('id', timeEntryId)
@@ -54,15 +65,30 @@ export async function releasePayoutForTimeEntry(timeEntryId: string): Promise<{
 
         const clockInMs = new Date(entry.clock_in).getTime();
         const clockOutMs = new Date(entry.clock_out).getTime();
-        const totalMinutes = Math.max(0, Math.round((clockOutMs - clockInMs) / 60000) - (entry.total_break_minutes || 0));
-        const hoursWorked = totalMinutes / 60;
-
-        // Get the booking's worker_payout_amount as a rate per booking
-        // If we have per-booking total, use it; otherwise calculate from hours
         const booking = (entry.booking as any);
         if (!booking) {
             return { success: false, error: 'No booking linked to this time entry' };
         }
+
+        const effectiveBreakPolicy = resolveBreakPolicy(booking.lender_company, null);
+        let schedHours = 8;
+        if (booking.shift_start_time && booking.shift_end_time) {
+            const [sh, sm] = String(booking.shift_start_time).split(':').map(Number);
+            const [eh, em] = String(booking.shift_end_time).split(':').map(Number);
+            if (!isNaN(sh) && !isNaN(eh)) {
+                let dMin = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                if (dMin < 0) dMin += 24 * 60;
+                if (dMin > 0) schedHours = dMin / 60;
+            }
+        }
+        const nonBillableBreakMins = calcNonBillableBreakMinutes({
+            totalBreakMinutes: entry.total_break_minutes || 0,
+            scheduledHours: schedHours,
+            policy: effectiveBreakPolicy,
+            notes: entry.notes,
+        });
+        const totalMinutes = Math.max(0, Math.round((clockOutMs - clockInMs) / 60000) - nonBillableBreakMins);
+        const hoursWorked = totalMinutes / 60;
 
         // Calculate per-shift payout from total booking payout proportionally
         // For now: use the service fee calculation on the actual hours
