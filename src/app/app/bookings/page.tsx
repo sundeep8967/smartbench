@@ -23,6 +23,7 @@ import { Check } from "lucide-react";
 import Papa from "papaparse";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { splitProjectAddress } from "@/lib/utils/format-location";
 
 // Canonical Reason Codes & Tiers for Pre-Shift Booking Cancellation (Spec §6.1, §9, §15)
 const REASON_CODES_BORROWER = [
@@ -118,45 +119,6 @@ function formatBookingTotal(amount: any): string {
         return "$0.00";
     }
     return `$${(num / 100).toFixed(2)}`;
-}
-
-/**
- * Splits an address into [streetAddress, cityStateZip].
- * Handles cases where:
- * 1. project object has structured city, state, zip fields (or address already contains them).
- * 2. address is a comma-separated string like "17450 Gerdine Path, Lakeville, MN 55044".
- * 3. address is partially formatted or single-line.
- */
-function splitProjectAddress(project?: { address?: string | null; city?: string | null; state?: string | null; zip?: string | null } | null): { street: string; cityStateZip: string } {
-    if (!project) return { street: "", cityStateZip: "" };
-
-    const rawAddress = (project.address || "").trim();
-    const city = (project.city || "").trim();
-    const state = (project.state || "").trim();
-    const zip = (project.zip || "").trim();
-
-    // If city or state/zip are explicitly present in the project record
-    const cityStateZipFromParts = [
-        city && state ? `${city}, ${state}${zip ? ` ${zip}` : ""}` : (city || state ? `${city || state}${zip ? ` ${zip}` : ""}` : zip)
-    ].filter(Boolean)[0] || "";
-
-    if (cityStateZipFromParts && rawAddress && !rawAddress.toLowerCase().includes(city.toLowerCase())) {
-        return { street: rawAddress, cityStateZip: cityStateZipFromParts };
-    }
-
-    if (!rawAddress) {
-        return { street: "", cityStateZip: cityStateZipFromParts };
-    }
-
-    // Parse comma-separated address string: e.g. "17450 Gerdine Path, Lakeville, MN 55044" or "17450 Gerdine Path, Lakeville, MN, 55044"
-    const segments = rawAddress.split(",").map((s) => s.trim()).filter(Boolean);
-    if (segments.length <= 1) {
-        return { street: rawAddress, cityStateZip: cityStateZipFromParts };
-    }
-
-    const street = segments[0];
-    const cityStateZip = segments.slice(1).join(", ");
-    return { street, cityStateZip };
 }
 
 // Cancel Confirmation Dialog

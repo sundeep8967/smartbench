@@ -30,7 +30,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSectorName, formatProjectTypeName } from "@/lib/utils/format-trade-scope";
-import { formatCityState, getStateAbbreviation } from "@/lib/utils/format-location";
+import { formatCityState, splitProjectAddress, buildProjectMapsUrl } from "@/lib/utils/format-location";
 import { calculateDistance, KNOWN_ZIP_COORDINATES } from "@/lib/services/zip-codes";
 import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 
@@ -1746,27 +1746,30 @@ export function WorkerProfileModal({
                                     <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
                                         <MapPin size={12} className="text-primary" /> Address & Location
                                     </span>
-                                    <p className="font-semibold text-gray-900">
-                                        {booking?.project?.address || "Address on file"}
-                                        {booking?.project?.city ? `, ${booking.project.city}` : ""}
-                                        {booking?.project?.state ? `, ${getStateAbbreviation(booking.project.state)}` : ""}
-                                        {booking?.project?.zip ? ` ${booking.project.zip}` : ""}
-                                    </p>
-                                    {(booking?.project?.lat != null && booking?.project?.lng != null) && (
-                                        <div className="flex items-center gap-2 pt-1">
+                                    {(() => {
+                                        const { street, cityStateZip } = splitProjectAddress(booking?.project);
+                                        return (
+                                            <p className="font-semibold text-gray-900 leading-snug">
+                                                <span className="block">{street}</span>
+                                                {cityStateZip && <span className="block">{cityStateZip}</span>}
+                                            </p>
+                                        );
+                                    })()}
+                                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                        {(booking?.project?.lat != null && booking?.project?.lng != null) && (
                                             <span className="inline-flex items-center text-[10px] font-mono text-gray-500 bg-white border px-2 py-0.5 rounded">
                                                 📍 Pin: {Number(booking.project.lat).toFixed(4)}, {Number(booking.project.lng).toFixed(4)}
                                             </span>
-                                            <a
-                                                href={`https://www.google.com/maps?q=${booking.project.lat},${booking.project.lng}`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
-                                            >
-                                                <ExternalLink size={11} /> Open in Maps
-                                            </a>
-                                        </div>
-                                    )}
+                                        )}
+                                        <a
+                                            href={buildProjectMapsUrl(booking?.project)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline bg-blue-50/60 border border-blue-200/80 px-2.5 py-1 rounded-md"
+                                        >
+                                            <ExternalLink size={12} /> Open in Maps
+                                        </a>
+                                    </div>
                                 </div>
 
                                 {/* On-Site Field Supervisor Details (Visible to Lender and Worker) */}

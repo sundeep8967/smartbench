@@ -21,6 +21,7 @@ import {
     CheckCircle2, 
     AlertCircle
 } from "lucide-react";
+import { splitProjectAddress, buildProjectMapsUrl } from "@/lib/utils/format-location";
 
 interface BookingApprovalModalProps {
     booking: any;
@@ -209,7 +210,8 @@ export function BookingApprovalModal({
     const projectName = project.name || "Project Site";
     const projectDescription = project.project_description || project.description || "No project description provided.";
     const projectInstructions = project.meeting_instructions || project.instructions || "Standard site report. Check in with site supervisor on arrival.";
-    const projectAddress = [project.address, project.city, project.state, project.zip].filter(Boolean).join(", ") || project.address || "Address on file";
+    const { street: projectStreet, cityStateZip: projectCityStateZip } = splitProjectAddress(project);
+    const projectMapsUrl = buildProjectMapsUrl(project);
     const supervisorName = booking.primary_site_contact?.full_name || booking.ot_terms_snapshot?.assigned_supervisor_name;
     const supervisorPhone = booking.primary_site_contact?.mobile_number || booking.ot_terms_snapshot?.assigned_supervisor_phone;
 
@@ -555,22 +557,20 @@ export function BookingApprovalModal({
                                     <span className="font-bold text-gray-500 uppercase tracking-wider text-[10px] flex items-center gap-1">
                                         <MapPin size={12} className="text-primary" /> Worksite Address
                                     </span>
-                                    <p className="font-semibold text-gray-900">{projectAddress}</p>
-                                    {(project.lat != null && project.lng != null) && (
-                                        <div className="flex items-center gap-2 pt-1">
-                                            <span className="text-xs text-gray-600 font-medium">
-                                                Meeting Location:
-                                            </span>
-                                            <a
-                                                href={`https://www.google.com/maps?q=${project.lat},${project.lng}`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"
-                                            >
-                                                <ExternalLink size={11} /> Open in Google Maps
-                                            </a>
-                                        </div>
-                                    )}
+                                    <p className="font-semibold text-gray-900 leading-snug">
+                                        <span className="block">{projectStreet}</span>
+                                        {projectCityStateZip && <span className="block">{projectCityStateZip}</span>}
+                                    </p>
+                                    <div>
+                                        <a
+                                            href={projectMapsUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline bg-blue-50/60 border border-blue-200/80 px-2.5 py-1 rounded-md"
+                                        >
+                                            <ExternalLink size={12} /> Open in Maps
+                                        </a>
+                                    </div>
                                 </div>
 
                                 {/* On-Site Field Supervisor Details */}

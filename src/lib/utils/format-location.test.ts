@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getStateAbbreviation, formatCityState } from "./format-location";
+import { getStateAbbreviation, formatCityState, splitProjectAddress, buildProjectMapsUrl } from "./format-location";
 
 describe("format-location utility", () => {
     describe("getStateAbbreviation", () => {
@@ -56,6 +56,103 @@ describe("format-location utility", () => {
             expect(formatCityState("", "Minnesota")).toBe("MN");
             expect(formatCityState(null, "MN")).toBe("MN");
             expect(formatCityState(null, null)).toBe("");
+        });
+    });
+
+    describe("splitProjectAddress", () => {
+        it("deduplicates Google Places formatted_address with USA suffix and structured fields", () => {
+            expect(
+                splitProjectAddress({
+                    address: "17450 Gerdine Path, Lakeville, MN 55044, USA",
+                    city: "Lakeville",
+                    state: "Minnesota",
+                    zip: "55044",
+                })
+            ).toEqual({
+                street: "17450 Gerdine Path",
+                cityStateZip: "Lakeville, MN 55044",
+            });
+        });
+
+        it("combines street-only address with structured city, full state, and zip cleanly", () => {
+            expect(
+                splitProjectAddress({
+                    address: "17450 Gerdine Path",
+                    city: "Lakeville",
+                    state: "Minnesota",
+                    zip: "55044",
+                })
+            ).toEqual({
+                street: "17450 Gerdine Path",
+                cityStateZip: "Lakeville, MN 55044",
+            });
+        });
+
+        it("parses formatted_address even when structured city/state/zip are omitted", () => {
+            expect(
+                splitProjectAddress({
+                    address: "17450 Gerdine Path, Lakeville, MN 55044, USA",
+                })
+            ).toEqual({
+                street: "17450 Gerdine Path",
+                cityStateZip: "Lakeville, MN 55044",
+            });
+            expect(
+                splitProjectAddress({
+                    address: "17450 Gerdine Path, Lakeville, Minnesota, 55044",
+                })
+            ).toEqual({
+                street: "17450 Gerdine Path",
+                cityStateZip: "Lakeville, MN 55044",
+            });
+        });
+
+        it("preserves suite/unit comma parts before city", () => {
+            expect(
+                splitProjectAddress({
+                    address: "17450 Gerdine Path, Suite 200, Lakeville, MN 55044",
+                    city: "Lakeville",
+                    state: "MN",
+                    zip: "55044",
+                })
+            ).toEqual({
+                street: "17450 Gerdine Path, Suite 200",
+                cityStateZip: "Lakeville, MN 55044",
+            });
+        });
+
+        it("handles null or empty address safely", () => {
+            expect(splitProjectAddress(null)).toEqual({
+                street: "Address on file",
+                cityStateZip: "",
+            });
+            expect(splitProjectAddress({ address: "" })).toEqual({
+                street: "Address on file",
+                cityStateZip: "",
+            });
+        });
+    });
+
+    describe("buildProjectMapsUrl", () => {
+        it("prefers lat/lng coordinates when both are present", () => {
+            expect(
+                buildProjectMapsUrl({
+                    address: "17450 Gerdine Path, Lakeville, MN 55044, USA",
+                    lat: 44.696,
+                    lng: -93.242,
+                })
+            ).toBe("https://www.google.com/maps?q=44.696,-93.242");
+        });
+
+        it("falls back to deduplicated query string when coordinates are absent", () => {
+            expect(
+                buildProjectMapsUrl({
+                    address: "17450 Gerdine Path, Lakeville, MN 55044, USA",
+                    city: "Lakeville",
+                    state: "MN",
+                    zip: "55044",
+                })
+            ).toBe("https://www.google.com/maps/search/?api=1&query=17450%20Gerdine%20Path%2C%20Lakeville%2C%20MN%2055044");
         });
     });
 });

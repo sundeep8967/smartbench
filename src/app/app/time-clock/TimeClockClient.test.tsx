@@ -896,4 +896,83 @@ describe('TimeClockClient', () => {
         expect(screen.queryByText('Total Billable Hours')).not.toBeInTheDocument();
         expect(screen.queryByText(/today's timesheet/i)).not.toBeInTheDocument();
     });
+
+    it('should show Supervisor Off Site and Supervisor On Site badge after shift start time (Clock In state)', () => {
+        const now = new Date();
+        const thirtyMinAgo = new Date(now.getTime() - 30 * 60 * 1000);
+        const fourHoursLater = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const startStr = `${pad(thirtyMinAgo.getHours())}:${pad(thirtyMinAgo.getMinutes())}:00`;
+        const endStr = `${pad(fourHoursLater.getHours())}:${pad(fourHoursLater.getMinutes())}:00`;
+
+        // If 30m ago crossed midnight, clamp to 00:00 today so test stays deterministic at midnight
+        const effectiveStartStr = thirtyMinAgo.getDate() === now.getDate() ? startStr : '00:00:00';
+        const effectiveEndStr = fourHoursLater.getDate() === now.getDate() ? endStr : '23:59:00';
+
+        const { rerender } = render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: effectiveStartStr,
+                    shift_end_time: effectiveEndStr,
+                    supervisor_on_site: false,
+                    worker_checked_in: true,
+                } as any}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByRole('button', { name: /clock in/i })).toBeInTheDocument();
+        expect(screen.getByText("Today's Shift")).toBeInTheDocument();
+        expect(screen.getByText('Supervisor Off Site')).toBeInTheDocument();
+        expect(screen.queryByText(/checked in on site/i)).not.toBeInTheDocument();
+
+        rerender(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: effectiveStartStr,
+                    shift_end_time: effectiveEndStr,
+                    supervisor_on_site: true,
+                } as any}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByText('Supervisor On Site')).toBeInTheDocument();
+    });
+
+    it('should show Supervisor status badge during Active Shift (Today\'s Shift)', () => {
+        const activeShift: any = {
+            ...mockActiveShift,
+            clock_in: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShift}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    supervisor_on_site: true,
+                } as any}
+                todayTimeEntry={activeShift}
+                breakPolicy={null}
+            />
+        );
+
+        expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
+        expect(screen.getByText('Supervisor On Site')).toBeInTheDocument();
+    });
 });

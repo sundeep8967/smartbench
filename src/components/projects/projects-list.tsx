@@ -17,13 +17,11 @@ import type { Project } from "@/types";
 import { bulkDeleteProjectsAction, bulkImportProjectsAction } from "@/app/app/projects/actions";
 import { BulkDeleteProjectsDialog } from "@/components/projects/bulk-delete-projects-dialog";
 import Papa from "papaparse";
+import { splitProjectAddress } from "@/lib/utils/format-location";
 
-function formatAddress(address: string): [string, string] {
-    const parts = address.split(",").map((s) => s.trim());
-    if (parts.length <= 1) return [address, ""];
-    const street = parts[0];
-    const rest = parts.slice(1).join(", ");
-    return [street, rest];
+function formatAddress(project: Project): [string, string] {
+    const { street, cityStateZip } = splitProjectAddress(project);
+    return [street, cityStateZip];
 }
 
 function formatTime12hr(time: string): string {
@@ -382,7 +380,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                 <div className="space-y-4">
                     <div className="grid gap-dynamic" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
                         {paginatedProjects.map((project) => {
-                            const [street, cityState] = formatAddress(project.address);
+                            const [street, cityState] = formatAddress(project);
                             const isSelected = selectedProjects.has(project.id);
                             const isNavigatingThis = isPending && navigatingId === project.id;
                             return (
@@ -514,7 +512,7 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
                             </thead>
                             <tbody>
                                 {paginatedProjects.map((project) => {
-                                    const [street, cityState] = formatAddress(project.address);
+                                    const [street, cityState] = formatAddress(project);
                                     const isSelected = selectedProjects.has(project.id);
                                     const isNavigatingThis = isPending && navigatingId === project.id;
                                     return (

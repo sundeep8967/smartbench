@@ -7,11 +7,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { MapPin, Calendar as CalendarIcon, Clock, ArrowLeft, Users, Navigation2 } from "lucide-react";
+import { MapPin, Calendar as CalendarIcon, Clock, ArrowLeft, Users, Navigation2, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import type { Project } from "@/types";
 import { StaticMap } from "@/components/ui/static-map";
 import { ProjectWorkingHoursView } from "@/components/projects/project-working-hours-view";
+import { splitProjectAddress, buildProjectMapsUrl } from "@/lib/utils/format-location";
 
 export default async function ProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id: projectId } = await params;
@@ -86,17 +87,28 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <CardContent className="p-dynamic space-y-5">
                             <div>
                                 <h4 className="text-sm font-medium text-muted-foreground mb-1">Address</h4>
-                                <a
-                                    href={project.lat && project.lng
-                                        ? `https://www.google.com/maps/search/?api=1&query=${project.lat},${project.lng}`
-                                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(project.address)}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center text-sm font-medium text-gray-900 hover:text-primary transition-colors"
-                                >
-                                    <MapPin className="h-4 w-4 mr-2 flex-shrink-0 text-text-secondary" />
-                                    <span className="underline underline-offset-2 break-words">{project.address}</span>
-                                </a>
+                                {(() => {
+                                    const { street, cityStateZip } = splitProjectAddress(project);
+                                    return (
+                                        <div className="space-y-1.5">
+                                            <p className="font-semibold text-gray-900 leading-snug text-sm">
+                                                <span className="block">{street}</span>
+                                                {cityStateZip && <span className="block">{cityStateZip}</span>}
+                                            </p>
+                                            <div>
+                                                <a
+                                                    href={buildProjectMapsUrl(project)}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline bg-blue-50/60 border border-blue-200/80 px-2.5 py-1 rounded-md"
+                                                >
+                                                    <ExternalLink size={12} />
+                                                    <span>Open in Maps</span>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
                             </div>
 
                             {/* Project Working Hours (with visual timeline track) */}

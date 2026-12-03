@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 import {
     Coffee, LogOut, Clock, Play, Loader2, MapPin, MapPinOff,
     Building2, Calendar, ChevronRight, AlertCircle, Thermometer,
-    CheckCircle2, Check, X, UserX, HardHat, MessageSquare, ExternalLink, Pencil
+    CheckCircle2, Check, X, UserX, MessageSquare, ExternalLink, Pencil
 } from "lucide-react";
 import { PixelatedImage } from "@/components/ui/pixelated-image";
-import { getStateAbbreviation } from "@/lib/utils/format-location";
+import { splitProjectAddress, buildProjectMapsUrl } from "@/lib/utils/format-location";
 import { useToast, toast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -387,12 +387,7 @@ export default function TimeClockClient({
         const companyName = bCompany.name || (activeBooking as any).borrower_company_name || "Borrowing Company";
         const projectName = bProject.name || "Project Site";
 
-        const addressParts = [
-            bProject.address,
-            bProject.city,
-            bProject.state ? getStateAbbreviation(bProject.state) : null,
-            bProject.zip
-        ].filter(Boolean);
+        const { street, cityStateZip } = splitProjectAddress(bProject);
 
         const formatShiftDate = (dStr: string) => {
             if (!dStr) return "";
@@ -415,9 +410,7 @@ export default function TimeClockClient({
         const supPhone = (activeBooking as any).primary_site_contact?.mobile_number || (activeBooking as any).ot_terms_snapshot?.assigned_supervisor_phone || "(555) 234-5678";
         const supPhoto = (activeBooking as any).primary_site_contact?.avatar_url || null;
 
-        const mapsUrl = (bProject.lat != null && bProject.lng != null)
-            ? `https://www.google.com/maps?q=${bProject.lat},${bProject.lng}`
-            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([bProject.address, bProject.city, bProject.state, bProject.zip].filter(Boolean).join(", ") || bProject.name || "Jobsite")}`;
+        const mapsUrl = buildProjectMapsUrl(bProject);
 
         return (
             <Card className="shadow-xs rounded-2xl p-6 sm:p-7 bg-slate-50/70 border-slate-200/90">
@@ -468,10 +461,10 @@ export default function TimeClockClient({
                                 <span className="text-gray-500 font-medium pt-0.5">Address:</span>
                                 <div className="space-y-1.5">
                                     <p className="font-semibold text-gray-900 leading-snug">
-                                        {bProject.address || "Address on file"}
-                                        {(bProject.city || bProject.state || bProject.zip) && (
-                                            <span className="block text-gray-700">
-                                                {[bProject.city, bProject.state ? getStateAbbreviation(bProject.state) : null, bProject.zip].filter(Boolean).join(", ")}
+                                        <span>{street}</span>
+                                        {cityStateZip && (
+                                            <span className="block">
+                                                {cityStateZip}
                                             </span>
                                         )}
                                     </p>
@@ -1350,18 +1343,6 @@ export default function TimeClockClient({
                             Offline Mode
                         </span>
                     )}
-                    {isSupervisorOrAdmin && (
-                        <Link href="/app/supervisor">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 font-bold text-xs gap-1.5 shadow-xs"
-                            >
-                                <HardHat size={14} className="text-amber-600" />
-                                Supervisor Portal
-                            </Button>
-                        </Link>
-                    )}
                     {activeBooking ? (
                         <Button
                             size="sm"
@@ -1459,7 +1440,7 @@ export default function TimeClockClient({
                             )}
 
                             {/* Checked In On-Site Banner (after clicking I'm Here) */}
-                            {isCheckedInOnSite && !earlyStartRequested && (
+                            {isCheckedInOnSite && isShiftWithinOneHour && !earlyStartRequested && (
                                 <div className="w-full max-w-md bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-center space-y-1">
                                     <p className="text-xs font-bold text-blue-900 flex items-center justify-center gap-1.5">
                                         <CheckCircle2 size={15} className="text-blue-600" />
@@ -1517,8 +1498,8 @@ export default function TimeClockClient({
 
                     {/* Bottom Card: Shift Details */}
                     {renderTodayShiftCard(
-                        isShiftWithinOneHour ? "Today's Shift" : "Next Scheduled Shift",
-                        isShiftWithinOneHour,
+                        !isShiftMoreThanOneHourAway ? "Today's Shift" : "Next Scheduled Shift",
+                        !isShiftMoreThanOneHourAway,
                         shiftTiming.nextShiftDateStr
                     )}
 
@@ -2207,7 +2188,7 @@ export default function TimeClockClient({
                 </Card>
 
                 {/* In Active Shift (States D, E, F) or Shift Completed (State H), render shift card directly beneath the clock card */}
-                {optimisticActiveShift && renderTodayShiftCard("Today's Shift", false)}
+                {optimisticActiveShift && renderTodayShiftCard("Today's Shift", true)}
                 {isShiftCompletedToday && !hasApprovedOt && renderTodayShiftCard("Completed Shift", false)}
 
                 </div>
