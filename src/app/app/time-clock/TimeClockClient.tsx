@@ -2140,7 +2140,7 @@ export default function TimeClockClient({
                                                 <div className="space-y-4 py-1">
                                                     {/* Scheduled Hours & Actual Hours Summary Cards */}
                                                     <div className="grid grid-cols-2 gap-3">
-                                                        <div className="border border-gray-300 rounded-2xl p-3.5 bg-white">
+                                                        <div className="border border-[#e2e8f0] rounded-2xl p-3.5 bg-[#f8fafc]">
                                                             <p className="text-sm font-bold text-gray-900 text-center mb-2">
                                                                 Scheduled Hours
                                                             </p>
@@ -2160,7 +2160,7 @@ export default function TimeClockClient({
                                                             </div>
                                                         </div>
 
-                                                        <div className="border border-gray-300 rounded-2xl p-3.5 bg-white">
+                                                        <div className="border border-[#e2e8f0] rounded-2xl p-3.5 bg-[#f8fafc]">
                                                             <p className="text-sm font-bold text-gray-900 text-center mb-2">
                                                                 Actual Hours
                                                             </p>
