@@ -1115,6 +1115,9 @@ export default function TimeClockClient({
             toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
             return;
         }
+        if (action === "clock_out") {
+            autoClockInTriggeredRef.current = true;
+        }
 
         let gps: GpsCoords | null = gpsOptions?.preCapturedGps ?? null;
         const shouldCaptureGps = (action === "clock_in" || action === "clock_out") && !gpsOptions?.skipGpsCapture;
@@ -1365,13 +1368,17 @@ export default function TimeClockClient({
 
     // ─── Clock In / I'm Here handler ─────────────────────────────────────────
 
-    // Auto clock-in at shift start if worker already checked in on-site ("I'm Here")
+    // Auto clock-in at shift start if worker already checked in on-site ("I'm Here") and hasn't clocked in/out today
     useEffect(() => {
         const isAfterShiftStart = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired;
         if (
             isCheckedInOnSite &&
             isAfterShiftStart &&
             !optimisticActiveShift &&
+            !initialActiveShift &&
+            !todayTimeEntry &&
+            !justClockedOut &&
+            !completedShiftFallback &&
             !isShiftCompletedToday &&
             activeBooking?.id &&
             !autoClockInTriggeredRef.current
@@ -1388,7 +1395,7 @@ export default function TimeClockClient({
             );
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, isShiftCompletedToday, activeBooking?.id]);
+    }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday, activeBooking?.id]);
 
     const handleClockInClick = () => {
         if (!effectiveProjectId) {
