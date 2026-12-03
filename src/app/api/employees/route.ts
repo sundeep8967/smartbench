@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getActivelyDeployedWorkerIds } from "@/lib/employees/deployment-status";
 
 export const dynamic = 'force-dynamic';
 
@@ -98,19 +99,18 @@ export async function GET(request: NextRequest) {
 
     const ratesMap = new Map((rates || []).map(r => [r.worker_id, r]));
 
-    // Get active bookings using admin client (only current/future bookings count as actively deployed)
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const { data: bookings } = await adminSupabase
-        .from('bookings')
-        .select('worker_id, end_date')
-        .or(`borrower_company_id.eq.${member.company_id},lender_company_id.eq.${member.company_id}`)
-        .in('status', ['Active', 'Confirmed']);
+    // Get company settings
+    const { data: companyDetails } = await supabase
+        .from('companies')
+        .select('minimum_shift_length_hours')
+        .eq('id', member.company_id)
+        .maybeSingle();
 
-    const deployedWorkerIds = new Set(
-        (bookings || [])
-            .filter((b: any) => !b.end_date || String(b.end_date).slice(0, 10) >= todayStr)
-            .map((b: any) => b.worker_id)
-    );
+    // Get active bookings using admin client (excluding cancelled/sick/completed/ended shifts)
+    const deployedWorkerIds = await getActivelyDeployedWorkerIds({
+        adminSupabase,
+        companyId: member.company_id,
+    });
 
     // Get employee availability using admin client
     const { data: availability } = await adminSupabase
@@ -140,13 +140,6 @@ export async function GET(request: NextRequest) {
         `)
         .eq('company_id', member.company_id)
         .eq('status', 'Invited');
-
-    // Get company settings
-    const { data: companyDetails } = await supabase
-        .from('companies')
-        .select('minimum_shift_length_hours')
-        .eq('id', member.company_id)
-        .maybeSingle();
 
     // Check insurance compliance
     const { data: insurancePolicies } = await supabase

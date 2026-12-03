@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { getActivelyDeployedWorkerIds } from "@/lib/employees/deployment-status";
 
 export async function GET(
     request: NextRequest,
@@ -59,18 +60,13 @@ export async function GET(
         .eq('company_id', requesterMember.company_id)
         .maybeSingle();
 
-    // Get deployment status using admin client (only current/future bookings count as actively deployed)
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const { data: bookings } = await adminSupabase
-        .from('bookings')
-        .select('id, end_date')
-        .or(`borrower_company_id.eq.${requesterMember.company_id},lender_company_id.eq.${requesterMember.company_id}`)
-        .eq('worker_id', workerId)
-        .in('status', ['Active', 'Confirmed']);
-
-    const isCurrentlyDeployed = (bookings || []).some(
-        (b: any) => !b.end_date || String(b.end_date).slice(0, 10) >= todayStr
-    );
+    // Get deployment status using admin client (excluding cancelled/sick/completed/ended shifts)
+    const deployedWorkerIds = await getActivelyDeployedWorkerIds({
+        adminSupabase,
+        companyId: requesterMember.company_id,
+        workerId,
+    });
+    const isCurrentlyDeployed = deployedWorkerIds.has(workerId);
 
     const { data: availability } = await adminSupabase
         .from('worker_availability')
