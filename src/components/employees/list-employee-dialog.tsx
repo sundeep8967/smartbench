@@ -99,7 +99,10 @@ export function ListEmployeeDialog({
                 .eq("company_id", member.company_id)
                 .maybeSingle();
 
-            const dates = Array.isArray(avail?.available_dates) ? avail.available_dates : [];
+            const now = new Date();
+            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const rawDates = Array.isArray(avail?.available_dates) ? avail.available_dates : [];
+            const dates = rawDates.filter((d: any) => typeof d === "string" && d.slice(0, 10) >= todayStr);
             setAvailableDaysCount(dates.length);
 
             if (onlyAvailability) return;
@@ -148,7 +151,7 @@ export function ListEmployeeDialog({
         if (availableDaysCount === 0) {
             toast({
                 title: "Availability Required",
-                description: "Please mark at least 1 available day in the Availability tab before listing this employee.",
+                description: "Please add at least one day to the calendar on the Availability tab before listing this employee.",
                 variant: "destructive",
             });
             setActiveTab("availability");
@@ -282,11 +285,8 @@ export function ListEmployeeDialog({
                             </div>
 
                             {availableDaysCount === 0 && !loadingSettings && (
-                                <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3 rounded-lg flex items-center justify-between gap-2">
-                                    <span>Mark at least 1 available day on the <strong>Availability</strong> tab to list this employee.</span>
-                                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs bg-white shrink-0" onClick={() => handleTabSwitch("availability")}>
-                                        Set Days
-                                    </Button>
+                                <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3 rounded-lg">
+                                    <span>Add at least one day to the calendar on the <strong>Availability</strong> tab.</span>
                                 </div>
                             )}
 
@@ -488,7 +488,11 @@ export function ListEmployeeDialog({
                         </div>
                     ) : (
                         <div className="p-0 bg-white max-h-[65vh] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full">
-                            <WorkerAvailabilityCalendar workerId={employeeId} borderless />
+                            <WorkerAvailabilityCalendar
+                                workerId={employeeId}
+                                borderless
+                                onAvailabilityChange={setAvailableDaysCount}
+                            />
                         </div>
                     )}
 

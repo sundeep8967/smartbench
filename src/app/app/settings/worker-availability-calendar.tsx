@@ -22,7 +22,15 @@ function getMonthDays(year: number, month: number): (Date | null)[] {
 const MONTHS = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
 
-export default function WorkerAvailabilityCalendar({ workerId, borderless = false }: { workerId?: string; borderless?: boolean }) {
+export default function WorkerAvailabilityCalendar({
+    workerId,
+    borderless = false,
+    onAvailabilityChange,
+}: {
+    workerId?: string;
+    borderless?: boolean;
+    onAvailabilityChange?: (count: number) => void;
+}) {
     const { toast } = useToast();
     const today = new Date();
     const [year, setYear] = useState(today.getFullYear());
@@ -77,8 +85,10 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
 
                     setAvailableDates(new Set(initAvailable));
                     setSavedState({ availableDates: initAvailable });
+                    onAvailabilityChange?.(initAvailable.length);
                 } else {
                     setSavedState({ availableDates: [] });
+                    onAvailabilityChange?.(0);
                 }
             } catch (_) { /* silent */ }
             setLoading(false);
@@ -137,6 +147,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
             setSavedState({
                 availableDates: datesToSave,
             });
+            onAvailabilityChange?.(datesToSave.length);
             toast({
                 title: "Availability saved!",
                 description: `${datesToSave.length} day${datesToSave.length !== 1 ? "s" : ""} marked available for marketplace listing.`,
@@ -165,6 +176,7 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
             }
             setAvailableDates(new Set());
             setSavedState({ availableDates: [] });
+            onAvailabilityChange?.(0);
             toast({ title: "Availability cleared", description: "All available dates have been removed from marketplace listing.", variant: "success" });
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -194,11 +206,12 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
                     </CardTitle>
                     <div className="flex gap-2">
                         {availableCount > 0 && (
-                            <Button variant="outline" size="sm" onClick={handleClear} disabled={saving} className="text-xs h-8 cursor-pointer">
+                            <Button type="button" variant="outline" size="sm" onClick={handleClear} disabled={saving} className="text-xs h-8 cursor-pointer">
                                 <X size={13} className="mr-1" /> Clear All
                             </Button>
                         )}
                         <Button
+                            type="button"
                             size="sm"
                             className={`h-8 px-4 font-semibold transition-all duration-200 ${
                                 isDirty
@@ -222,11 +235,11 @@ export default function WorkerAvailabilityCalendar({ workerId, borderless = fals
                         {/* Calendar Navigation & Grid */}
                         <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-200">
                             <div className="flex items-center justify-between mb-4">
-                                <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Previous Month">
+                                <button type="button" onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Previous Month">
                                     <ChevronLeft size={18} className="text-gray-700" />
                                 </button>
                                 <h3 className="font-bold text-gray-900 text-base">{MONTHS[month - 1]} {year}</h3>
-                                <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Next Month">
+                                <button type="button" onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-200/70 transition-colors cursor-pointer" title="Next Month">
                                     <ChevronRight size={18} className="text-gray-700" />
                                 </button>
                             </div>

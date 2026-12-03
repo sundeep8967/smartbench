@@ -182,7 +182,9 @@ export async function POST(request: NextRequest) {
             available_dates: cleanedAvailableDates,
             blocked_dates: [],           // legacy field — no longer used
             recall_notice_days: targetRecallNoticeDays,
-            minimum_shift_length_hours: minimum_shift_length_hours || 4,
+            ...(minimum_shift_length_hours !== undefined && minimum_shift_length_hours !== null
+                ? { minimum_shift_length_hours }
+                : {}),
             is_active: isActiveForMarketplace,
             updated_at: new Date().toISOString()
         }, {

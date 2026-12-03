@@ -118,6 +118,7 @@ describe('Worker Availability API (/api/employees/availability)', () => {
         expect(data.success).toBe(true);
 
         // Verify that because the worker is Pending_Review, is_active is set to false (NOT published to marketplace automatically)
+        // and minimum_shift_length_hours is not overwritten when omitted from the request body
         expect(mockUpsert).toHaveBeenCalledWith(
             expect.objectContaining({
                 worker_id: 'worker_pending',
@@ -127,6 +128,8 @@ describe('Worker Availability API (/api/employees/availability)', () => {
             }),
             expect.anything()
         );
+        const upsertPayload = mockUpsert.mock.calls[0][0];
+        expect(upsertPayload).not.toHaveProperty('minimum_shift_length_hours');
     });
 
     it('sets is_active = true on availability when the worker has already been Listed by an administrator', async () => {
