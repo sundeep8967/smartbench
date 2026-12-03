@@ -39,6 +39,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { DisputeChatModal } from "@/components/dashboard/dispute-chat-modal";
 import { useAuth } from "@/lib/contexts/AuthContext";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { calcScheduledBreakBreakdown, calcNonBillableBreakMinutes, type BreakPolicyConfig } from "@/lib/utils/break-policy";
 
 interface TimeEntry {
     id: string;
@@ -75,6 +76,7 @@ interface TimeEntry {
         shift_end_time?: string | null;
         lender_name?: string;
         borrower_name?: string;
+        lender_break_policy?: BreakPolicyConfig | null;
     } | null;
 }
 
@@ -102,10 +104,31 @@ function AutoApprovalCountdown({ autoApprovalAt }: { autoApprovalAt: string }) {
     );
 }
 
-function formatHours(clockIn: string, clockOut: string | null, breakMin: number) {
+function getScheduledHoursNum(start?: string | null, end?: string | null): number {
+    if (!start || !end) return 8;
+    const [sh, sm] = start.split(":").map(Number);
+    const [eh, em] = end.split(":").map(Number);
+    if (isNaN(sh) || isNaN(eh)) return 8;
+    let totalMin = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+    if (totalMin < 0) totalMin += 24 * 60;
+    return totalMin > 0 ? totalMin / 60 : 8;
+}
+
+function formatHours(
+    clockIn: string,
+    clockOut: string | null,
+    breakMin: number,
+    options?: { start?: string | null; end?: string | null; notes?: string | null; policy?: BreakPolicyConfig | null }
+) {
     if (!clockOut) return "In Progress";
     const diffMs = new Date(clockOut).getTime() - new Date(clockIn).getTime();
-    const totalMin = Math.max(0, Math.round(diffMs / 60000) - (breakMin || 0));
+    const nonBillableMin = calcNonBillableBreakMinutes({
+        totalBreakMinutes: breakMin || 0,
+        scheduledHours: getScheduledHoursNum(options?.start, options?.end),
+        policy: options?.policy,
+        notes: options?.notes,
+    });
+    const totalMin = Math.max(0, Math.round(diffMs / 60000) - nonBillableMin);
     const h = Math.floor(totalMin / 60);
     const m = totalMin % 60;
     return `${h}h ${m.toString().padStart(2, "0")}m`;
@@ -158,7 +181,11 @@ function formatScheduledTimeStr(t?: string | null): string {
     }
 }
 
-function calcScheduledHoursBreakdown(start?: string | null, end?: string | null): {
+function calcScheduledHoursBreakdown(
+    start?: string | null,
+    end?: string | null,
+    policy?: BreakPolicyConfig | null
+): {
     billable: string;
     nonBillable: string;
 } {
@@ -172,8 +199,8 @@ function calcScheduledHoursBreakdown(start?: string | null, end?: string | null)
             endMin += 24 * 60; // Crosses midnight
         }
         const totalElapsedMin = endMin - startMin;
-        // Standard non-billable unpaid break deduction: 30 min for >5h, 60 min for >=9h
-        const unpaidBreakMin = totalElapsedMin > 5 * 60 ? (totalElapsedMin >= 9 * 60 ? 60 : 30) : 0;
+        const { scheduledNonBillableMins } = calcScheduledBreakBreakdown(totalElapsedMin / 60, policy);
+        const unpaidBreakMin = scheduledNonBillableMins;
         const billableMin = Math.max(0, totalElapsedMin - unpaidBreakMin);
 
         const billableH = Math.floor(billableMin / 60);
@@ -190,19 +217,31 @@ function calcScheduledHoursBreakdown(start?: string | null, end?: string | null)
     }
 }
 
-function calcActualHoursBreakdown(clockIn: string, clockOut: string | null, totalBreakMin: number): {
+function calcActualHoursBreakdown(
+    clockIn: string,
+    clockOut: string | null,
+    totalBreakMin: number,
+    options?: { start?: string | null; end?: string | null; notes?: string | null; policy?: BreakPolicyConfig | null }
+): {
     actualBillable: string;
     actualNonBillable: string;
+    nonBillableMin: number;
 } {
+    const nonBillableMin = calcNonBillableBreakMinutes({
+        totalBreakMinutes: totalBreakMin || 0,
+        scheduledHours: getScheduledHoursNum(options?.start, options?.end),
+        policy: options?.policy,
+        notes: options?.notes,
+    });
     if (!clockOut) {
         return {
             actualBillable: "In Progress",
-            actualNonBillable: formatDurationMinutes(totalBreakMin || 0) || "0h 00m",
+            actualNonBillable: formatDurationMinutes(nonBillableMin) || "0h 00m",
+            nonBillableMin,
         };
     }
     const diffMs = new Date(clockOut).getTime() - new Date(clockIn).getTime();
     const elapsedMin = Math.max(0, Math.round(diffMs / 60000));
-    const nonBillableMin = Math.max(0, totalBreakMin || 0);
     const billableMin = Math.max(0, elapsedMin - nonBillableMin);
 
     const bH = Math.floor(billableMin / 60);
@@ -213,6 +252,7 @@ function calcActualHoursBreakdown(clockIn: string, clockOut: string | null, tota
     return {
         actualBillable: `${bH}h ${bM.toString().padStart(2, "0")}m`,
         actualNonBillable: `${nbH}h ${nbM.toString().padStart(2, "0")}m`,
+        nonBillableMin,
     };
 }
 
@@ -662,7 +702,12 @@ export default function TimesheetsPage() {
                                     const workerName = item.worker?.full_name || "Unknown Worker";
                                     const initials = workerName.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2);
                                     const date = new Date(item.clock_in).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-                                    const hours = formatHours(item.clock_in, item.clock_out, item.total_break_minutes);
+                                    const hours = formatHours(item.clock_in, item.clock_out, item.total_break_minutes, {
+                                        start: item.booking?.shift_start_time,
+                                        end: item.booking?.shift_end_time,
+                                        notes: item.notes,
+                                        policy: item.booking?.lender_break_policy,
+                                    });
                                     const isSelected = selectedIds.has(item.id);
 
                                     // Device vs Submitted time detection (real edits > 2 min delta)
@@ -949,15 +994,23 @@ export default function TimesheetsPage() {
                                         nonBillable: scheduledNonBillableHours,
                                     } = calcScheduledHoursBreakdown(
                                         detailEntry.booking?.shift_start_time,
-                                        detailEntry.booking?.shift_end_time
+                                        detailEntry.booking?.shift_end_time,
+                                        detailEntry.booking?.lender_break_policy
                                     );
                                     const {
                                         actualBillable,
                                         actualNonBillable,
+                                        nonBillableMin,
                                     } = calcActualHoursBreakdown(
                                         detailEntry.clock_in,
                                         detailEntry.clock_out,
-                                        detailEntry.total_break_minutes
+                                        detailEntry.total_break_minutes,
+                                        {
+                                            start: detailEntry.booking?.shift_start_time,
+                                            end: detailEntry.booking?.shift_end_time,
+                                            notes: detailEntry.notes,
+                                            policy: detailEntry.booking?.lender_break_policy,
+                                        }
                                     );
 
                                     const isOwnShift = detailEntry.user_id === user?.id || detailEntry.worker?.id === user?.id;
@@ -1170,11 +1223,11 @@ export default function TimesheetsPage() {
                                                 </div>
                                             </div>
 
-                                            {detailEntry.total_break_minutes > 0 && (
+                                            {nonBillableMin > 0 && (
                                                 <div className="flex items-center justify-between text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
                                                     <span>Unpaid Breaks Deducted:</span>
                                                     <span className="font-semibold text-slate-800">
-                                                        {formatDurationMinutes(detailEntry.total_break_minutes)}
+                                                        {formatDurationMinutes(nonBillableMin)}
                                                     </span>
                                                 </div>
                                             )}

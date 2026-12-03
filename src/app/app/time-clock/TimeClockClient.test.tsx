@@ -1373,4 +1373,59 @@ describe('TimeClockClient', () => {
         const clockInCalls = (timeClockAction as any).mock.calls.filter((c: any[]) => c[0] === 'clock_in');
         expect(clockInCalls).toHaveLength(0);
     });
+
+    it('counts Paid 15m rest break as 4.0 Billable / 0.0 Non-Billable Hours in Review Modal and Shift Completed (4h shift)', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const clockInIso = new Date(now.getTime() - 4 * 3600 * 1000).toISOString();
+        const breakStartIso = new Date(now.getTime() - 25 * 60 * 1000).toISOString();
+        const breakEndIso = new Date(now.getTime() - 9 * 60 * 1000).toISOString();
+        const clockOutIso = now.toISOString();
+        const paidBreaksNotes = `[BREAKS_JSON:${JSON.stringify([{ start: breakStartIso, end: breakEndIso, duration_minutes: 16 }])}]`;
+
+        const completedPaidShift: any = {
+            id: 'shift-paid-break',
+            clock_in: clockInIso,
+            clock_out: clockOutIso,
+            break_start: null,
+            break_end: breakEndIso,
+            total_break_minutes: 16,
+            status: 'Pending_Verification',
+            notes: paidBreaksNotes,
+            project: { id: 'p1', name: 'House Remodel' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[completedPaidShift]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: '09:21:00',
+                    shift_end_time: '13:21:00',
+                    access_window: {
+                        open: new Date(now.getTime() - 5 * 3600 * 1000).toISOString(),
+                        close: new Date(now.getTime() + 3 * 3600 * 1000).toISOString(),
+                    },
+                }}
+                todayTimeEntry={completedPaidShift}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText('Shift Completed')).toBeInTheDocument();
+        expect(screen.getByText('4.0')).toBeInTheDocument();
+        expect(screen.getByText('0.0')).toBeInTheDocument();
+    });
 });
