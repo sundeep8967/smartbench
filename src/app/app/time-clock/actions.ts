@@ -38,25 +38,8 @@ export async function timeClockAction(
 
     switch (action) {
         case 'clock_in': {
-            // Allow clock-in without a new photo if the worker already checked in on-site ("I'm Here")
-            let effectivePhotoUrl = photoUrl;
-            if (!effectivePhotoUrl) {
-                const { data: checkedInBooking } = await (supabase
-                    .from('bookings') as any)
-                    .select('id, worker_checked_in, worker_checked_in_photo_url')
-                    .eq('worker_id', user.id)
-                    .eq('worker_checked_in', true)
-                    .in('status', ['Confirmed', 'Active'])
-                    .order('start_date', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-
-                if (checkedInBooking?.worker_checked_in) {
-                    effectivePhotoUrl = checkedInBooking.worker_checked_in_photo_url || 'on_site_checkin_verified';
-                } else {
-                    throw new Error("A project photo is required to clock in.");
-                }
-            }
+            let effectivePhotoUrl = photoUrl || null;
+            let effectiveGps = gps || null;
 
             // Check no existing active shift
             const { data: existing } = await supabase
@@ -152,6 +135,42 @@ export async function timeClockAction(
                     }
                 }
                 bookingId = bookingData?.id && bookingData.id !== 'test-booking-demo' ? bookingData.id : null;
+            }
+
+            // Recover arrival photo and GPS from "I'm Here" check-in (user_agreements) when auto-clocking in
+            if (!effectivePhotoUrl || effectivePhotoUrl === 'on_site_checkin_verified' || !effectiveGps) {
+                const adminSupabase = await createAdminClient();
+                const checkinTypes = Array.from(candidateDates).map(d => `Worker_On_Site_Checkin_${d}`);
+                let checkinQuery = (adminSupabase
+                    .from('user_agreements') as any)
+                    .select('signature_hash')
+                    .eq('user_id', user.id)
+                    .in('agreement_type', checkinTypes)
+                    .order('timestamp', { ascending: false })
+                    .limit(1);
+
+                if (bookingId) {
+                    checkinQuery = checkinQuery.eq('booking_id', bookingId);
+                }
+
+                const { data: checkinAg } = await checkinQuery.maybeSingle();
+                if (checkinAg?.signature_hash) {
+                    try {
+                        const parsed = JSON.parse(Buffer.from(checkinAg.signature_hash, 'base64').toString('utf8'));
+                        if ((!effectivePhotoUrl || effectivePhotoUrl === 'on_site_checkin_verified') && parsed.photo_url) {
+                            effectivePhotoUrl = parsed.photo_url;
+                        }
+                        if (!effectiveGps && parsed.gps) {
+                            effectiveGps = parsed.gps;
+                        }
+                    } catch {
+                        // Ignore malformed signature_hash
+                    }
+                }
+            }
+
+            if (!effectivePhotoUrl) {
+                throw new Error("A project photo is required to clock in.");
             }
 
             // ── Edge Case & Shift Limit Enforcement ──
@@ -278,10 +297,10 @@ export async function timeClockAction(
                     // Story 5.8: freeze system time — never overwritten by Draft Mode
                     system_clock_in: clockInTime,
                     status: 'Active',
-                    project_photo_url: photoUrl,
+                    project_photo_url: effectivePhotoUrl,
                     is_overtime: isOvertimeShift,
                     overtime_request_id: isOvertimeShift ? (approvedOt?.id || null) : null,
-                    ...(gps ? { gps_clock_in: { lat: gps.lat, lng: gps.lng, accuracy: gps.accuracy } } : {}),
+                    ...(effectiveGps ? { gps_clock_in: { lat: effectiveGps.lat, lng: effectiveGps.lng, accuracy: effectiveGps.accuracy } } : {}),
                 } as any)
                 .select('*, project:projects(name)')
                 .single();

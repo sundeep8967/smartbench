@@ -365,6 +365,8 @@ export default function TimeClockClient({
     // Worker On-Site Check-in ("I'm Here") and Early Start states
     const [isCheckedInOnSite, setIsCheckedInOnSite] = useState<boolean>(Boolean(activeBooking?.worker_checked_in));
     const [checkedInOnSiteAt, setCheckedInOnSiteAt] = useState<string | null>(activeBooking?.worker_checked_in_at || null);
+    const [checkedInOnSitePhotoUrl, setCheckedInOnSitePhotoUrl] = useState<string | null>(activeBooking?.worker_checked_in_photo_url || null);
+    const [checkedInOnSiteGps, setCheckedInOnSiteGps] = useState<GpsCoords | null>(activeBooking?.worker_checked_in_gps || null);
     const [earlyStartRequested, setEarlyStartRequested] = useState<boolean>(Boolean(activeBooking?.early_start_requested));
     const [earlyStartRequester, setEarlyStartRequester] = useState<string>(activeBooking?.early_start_requested_by || "Supervisor");
     const [acceptingEarlyStart, setAcceptingEarlyStart] = useState<boolean>(false);
@@ -1106,15 +1108,17 @@ export default function TimeClockClient({
     const handleAction = async (
         action: "clock_in" | "clock_out" | "start_break" | "end_break" | "start_travel" | "end_travel",
         photoUrl?: string,
-        draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number; notes?: string }
+        draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number; notes?: string },
+        gpsOptions?: { skipGpsCapture?: boolean; preCapturedGps?: GpsCoords | null }
     ) => {
         if (action !== "clock_in" && isOptimistic) {
             toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
             return;
         }
 
-        let gps: GpsCoords | null = null;
-        if (action === "clock_in" || action === "clock_out") {
+        let gps: GpsCoords | null = gpsOptions?.preCapturedGps ?? null;
+        const shouldCaptureGps = (action === "clock_in" || action === "clock_out") && !gpsOptions?.skipGpsCapture;
+        if (shouldCaptureGps) {
             setGpsStatus("capturing");
             const gpsResult = await captureGps();
             gps = gpsResult.coords;
@@ -1159,7 +1163,9 @@ export default function TimeClockClient({
                     });
                 }
                 const messages: Record<string, string> = {
-                    clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
+                    clock_in: gpsOptions?.skipGpsCapture
+                        ? "Clocked in automatically from arrival check-in!"
+                        : `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
                     clock_out: photoUrl && gps
                         ? "Clocked out! 📸 Photo & 📍 Location captured."
                         : photoUrl
@@ -1371,7 +1377,15 @@ export default function TimeClockClient({
             !autoClockInTriggeredRef.current
         ) {
             autoClockInTriggeredRef.current = true;
-            handleAction("clock_in", (activeBooking as any)?.worker_checked_in_photo_url || "on_site_checkin_verified");
+            handleAction(
+                "clock_in",
+                checkedInOnSitePhotoUrl || activeBooking?.worker_checked_in_photo_url || "on_site_checkin_verified",
+                undefined,
+                {
+                    skipGpsCapture: true,
+                    preCapturedGps: checkedInOnSiteGps ?? activeBooking?.worker_checked_in_gps ?? null,
+                }
+            );
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, isShiftCompletedToday, activeBooking?.id]);
@@ -1470,6 +1484,9 @@ export default function TimeClockClient({
                 }
                 setIsCheckedInOnSite(true);
                 setCheckedInOnSiteAt(checkinData.checked_in_at || new Date().toISOString());
+                setCheckedInOnSitePhotoUrl(urlData.publicUrl);
+                setCheckedInOnSiteGps(gpsResult.coords || null);
+                setGpsStatus("idle");
                 toast({
                     title: "Arrival Checked In! 📍",
                     description: "Site supervisor has been notified that you are on site. You will be clocked in automatically at shift start.",
