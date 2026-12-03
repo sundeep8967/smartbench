@@ -373,6 +373,7 @@ export default function TimeClockClient({
     const [isSickModalOpen, setIsSickModalOpen] = useState(false);
     const [sickReason, setSickReason] = useState("");
     const [reportingSick, setReportingSick] = useState(false);
+    const [justReportedSick, setJustReportedSick] = useState(false);
 
     // End Shift Early / Disruption Modal for Worker
     const [isEndShiftOpen, setIsEndShiftOpen] = useState(false);
@@ -581,6 +582,7 @@ export default function TimeClockClient({
             });
             setIsSickModalOpen(false);
             setSickReason("");
+            setJustReportedSick(true);
             router.refresh();
         } catch (err: any) {
             toast({
@@ -791,15 +793,34 @@ export default function TimeClockClient({
 
     const [completedShiftFallback, setCompletedShiftFallback] = useState<any | null>(null);
 
+    const NON_WORKED_STATUSES = ['Reported_Sick', 'Cancelled', 'No_Show'];
+
+    const isShiftCancelledToday = useMemo(() => {
+        if (optimisticActiveShift) return false;
+        if (justReportedSick) return true;
+        if (todayTimeEntry) {
+            return todayTimeEntry.status === 'Reported_Sick' || todayTimeEntry.status === 'Cancelled';
+        }
+        const localTodayDateString = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        return (recentShifts || []).some((s) => {
+            if (s.status !== 'Reported_Sick' && s.status !== 'Cancelled') return false;
+            const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            return shiftDateStr === localTodayDateString;
+        });
+    }, [optimisticActiveShift, justReportedSick, todayTimeEntry, recentShifts]);
+
     // Compute effective completed hours worked today so it doesn't show 0.0h if page has not reloaded
     const displayWorkedHours = useMemo(() => {
+        if (isShiftCancelledToday) return 0;
         if (completedShiftFallback?.worked_hours !== undefined && completedShiftFallback.worked_hours > 0) {
             return Math.round(completedShiftFallback.worked_hours * 10) / 10;
         }
         if (totalHoursWorkedToday > 0) return totalHoursWorkedToday;
         const entry = completedShiftFallback || (todayTimeEntry?.clock_out ? todayTimeEntry : null) || (recentShifts && recentShifts[0]?.clock_out ? recentShifts[0] : null);
+        if (entry && NON_WORKED_STATUSES.includes(entry.status)) return 0;
         if (entry?.clock_in && entry?.clock_out) {
             const diffMs = new Date(entry.clock_out).getTime() - new Date(entry.clock_in).getTime();
+            if (diffMs <= 0) return 0;
             const rawMins = Math.max(0, Math.round(diffMs / 60000) - (entry.total_break_minutes || 0));
             // Corner-case: If worker clocked in and out within < 6 minutes (e.g. testing or quick early exit),
             // diffMs > 0 should show at least 0.1h rather than 0.0h
@@ -807,7 +828,7 @@ export default function TimeClockClient({
             return Math.max(0.1, Math.round((mins / 60) * 10) / 10);
         }
         return 0;
-    }, [totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts]);
+    }, [isShiftCancelledToday, totalHoursWorkedToday, completedShiftFallback, todayTimeEntry, recentShifts]);
 
     // Compute non-billable break hours (unpaid break/lunch minutes converted to hours)
     const displayNonBillableHours = useMemo(() => {
@@ -817,23 +838,23 @@ export default function TimeClockClient({
     }, [completedShiftFallback, todayTimeEntry, recentShifts]);
 
     const isShiftCompletedToday = useMemo(() => {
-        // If currently in an active shift, shift is in progress (not completed)
-        if (optimisticActiveShift) return false;
+        // If currently in an active shift or shift was reported sick/cancelled today, it is not completed
+        if (optimisticActiveShift || isShiftCancelledToday) return false;
         if (justClockedOut || completedShiftFallback) return true;
-        if (todayTimeEntry && todayTimeEntry.clock_out) return true;
+        if (todayTimeEntry && todayTimeEntry.clock_out && !NON_WORKED_STATUSES.includes(todayTimeEntry.status)) return true;
         if (totalHoursWorkedToday > 0) return true;
 
         // Check recent shifts: if any completed shift occurred today (local calendar date matching today)
         const localTodayDateString = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
         const hasRecentShiftCompletedToday = (recentShifts || []).some(s => {
-            if (!s.clock_out) return false;
+            if (!s.clock_out || NON_WORKED_STATUSES.includes(s.status)) return false;
             const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
             return shiftDateStr === localTodayDateString;
         });
         if (hasRecentShiftCompletedToday) return true;
 
         return false;
-    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, justClockedOut, completedShiftFallback, recentShifts]);
+    }, [todayTimeEntry, totalHoursWorkedToday, optimisticActiveShift, isShiftCancelledToday, justClockedOut, completedShiftFallback, recentShifts]);
 
     const effectiveTodayEntry = useMemo(() => {
         // Priority 1: If worker just clocked out or ended shift early in this session, completedShiftFallback is the ground truth
@@ -891,7 +912,7 @@ export default function TimeClockClient({
 
     // ─── Shift Timing & Access Window Evaluation (States B, C, & Clock In Access) ───
     const shiftTiming = useMemo(() => {
-        if (optimisticActiveShift || isShiftCompletedToday || !activeBooking) {
+        if (optimisticActiveShift || isShiftCompletedToday || isShiftCancelledToday || !activeBooking) {
             return {
                 isShiftMoreThanOneHourAway: false,
                 isShiftWithinOneHour: false,
@@ -975,7 +996,7 @@ export default function TimeClockClient({
             isShiftExpired,
             nextShiftDateStr,
         };
-    }, [optimisticActiveShift, isShiftCompletedToday, activeBooking, currentTimeMs]);
+    }, [optimisticActiveShift, isShiftCompletedToday, isShiftCancelledToday, activeBooking, currentTimeMs]);
 
     const isShiftMoreThanOneHourAway = shiftTiming.isShiftMoreThanOneHourAway;
     const isShiftWithinOneHour = shiftTiming.isShiftWithinOneHour;
@@ -1381,6 +1402,31 @@ export default function TimeClockClient({
                             </div>
                         </CardContent>
                     </Card>
+                </div>
+            ) : isShiftCancelledToday ? (
+                /* ── SHIFT CANCELLED / REPORTED SICK STATE ── */
+                <div className="w-full max-w-3xl mx-auto space-y-6 py-4">
+                    <Card className="shadow-xs border-card-border bg-white rounded-2xl p-6 sm:p-8">
+                        <CardContent className="p-0 flex flex-col items-center justify-center text-center py-4 px-2 sm:px-6">
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6">
+                                Shift Cancelled
+                            </h2>
+
+                            <div className="w-full max-w-md border border-card-border rounded-xl p-4 bg-white shadow-2xs text-left space-y-1">
+                                <p className="text-sm text-gray-800">
+                                    This Shift has been cancelled by:{" "}
+                                    <span className="font-semibold text-gray-900">
+                                        {activeBooking?.lender_company_name || activeBooking?.lender_company?.name || "Lending Company"}
+                                    </span>
+                                </p>
+                                <p className="text-xs sm:text-sm text-text-secondary">
+                                    Please contact your Manager for more information.
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {renderTodayShiftCard("Cancelled Shift", false)}
                 </div>
             ) : (isShiftMoreThanOneHourAway || isShiftWithinOneHour || (!isShiftExpired && !optimisticActiveShift && !isShiftCompletedToday)) ? (
                 /* ── STATE B (> 1 HR), STATE C (< 1 HR: "I'm Here"), & STATE D (SHIFT STARTED: "Clock In") ── */

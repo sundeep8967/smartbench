@@ -22,6 +22,7 @@ vi.mock('react', async () => {
 
 vi.mock('./actions', () => ({
     timeClockAction: vi.fn(),
+    reportSickAction: vi.fn(),
     editTimeEntryFieldAction: vi.fn(),
     submitManualTimesheetForBookingAction: vi.fn(),
 }));
@@ -851,5 +852,48 @@ describe('TimeClockClient', () => {
         // No orange review banner or break footer
         expect(screen.queryByText(/awaiting supervisor review/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/total break time recorded/i)).not.toBeInTheDocument();
+    });
+
+    it('should render Shift Cancelled state (no billable hours, no timesheet, Cancelled Shift card) when Reported_Sick', () => {
+        const sickEntry: any = {
+            id: 'shift-sick',
+            clock_in: '2026-12-03T04:58:00.000Z',
+            clock_out: '2026-12-03T04:58:00.000Z',
+            break_start: null,
+            break_end: null,
+            total_break_minutes: 0,
+            status: 'Reported_Sick',
+            notes: '[Reported Sick - 2026-12-03] Flu',
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[sickEntry]}
+                activeBooking={{
+                    ...mockBooking,
+                    lender_company_name: 'Peter Construction',
+                    borrower_company: { id: 'b1', name: 'Hello Construction' },
+                    shift_start_time: '00:00:00',
+                    shift_end_time: '04:00:00',
+                } as any}
+                todayTimeEntry={sickEntry}
+                breakPolicy={null}
+                totalHoursWorkedToday={0}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText('Shift Cancelled')).toBeInTheDocument();
+        expect(screen.getByText(/This Shift has been cancelled by:/i)).toBeInTheDocument();
+        expect(screen.getByText('Peter Construction')).toBeInTheDocument();
+        expect(screen.getByText(/Please contact your Manager for more information\./i)).toBeInTheDocument();
+        expect(screen.getByText('Cancelled Shift')).toBeInTheDocument();
+
+        expect(screen.queryByText('Shift Completed')).not.toBeInTheDocument();
+        expect(screen.queryByText('Completed Shift')).not.toBeInTheDocument();
+        expect(screen.queryByText('Total Billable Hours')).not.toBeInTheDocument();
+        expect(screen.queryByText(/today's timesheet/i)).not.toBeInTheDocument();
     });
 });

@@ -247,12 +247,13 @@ export default async function TimeClockPage({
         }
     }
 
-    // Compute total hours already worked today across all completed entries
+    // Compute total hours already worked today across all completed entries (excluding non-worked statuses like Reported_Sick)
+    const NON_WORKED_STATUSES = ['Reported_Sick', 'No_Show', 'Cancelled'];
     let totalMinutesWorkedToday = 0;
     if (resolvedBookingRes.data) {
         const { data: allTodayEntries } = await supabase
             .from('time_entries')
-            .select('clock_in, clock_out, total_break_minutes')
+            .select('clock_in, clock_out, total_break_minutes, status')
             .eq('user_id', user.id)
             .gte('clock_in', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString())
             .not('clock_out', 'is', null);
@@ -261,18 +262,21 @@ export default async function TimeClockPage({
             ? allTodayEntries
             : (todayTimeEntry?.clock_out ? [todayTimeEntry] : []);
 
-        (listToSum || []).forEach((e: any) => {
-            if (e.clock_in && e.clock_out) {
-                const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
-                const rawDur = Math.max(
-                    0,
-                    Math.round(diffMs / 60000) - (e.total_break_minutes || 0)
-                );
-                // Corner case: short shift under 6 mins counts as at least 6 mins (0.1h)
-                const dur = (diffMs > 0 && rawDur === 0) ? 6 : rawDur;
-                totalMinutesWorkedToday += dur;
-            }
-        });
+        (listToSum || [])
+            .filter((e: any) => !NON_WORKED_STATUSES.includes(String(e.status || '')))
+            .forEach((e: any) => {
+                if (e.clock_in && e.clock_out) {
+                    const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
+                    if (diffMs <= 0) return;
+                    const rawDur = Math.max(
+                        0,
+                        Math.round(diffMs / 60000) - (e.total_break_minutes || 0)
+                    );
+                    // Corner case: short shift under 6 mins counts as at least 6 mins (0.1h)
+                    const dur = (diffMs > 0 && rawDur === 0) ? 6 : rawDur;
+                    totalMinutesWorkedToday += dur;
+                }
+            });
     }
     const totalHoursWorkedToday = Math.round((totalMinutesWorkedToday / 60) * 10) / 10;
 
