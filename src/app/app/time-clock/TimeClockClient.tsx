@@ -810,19 +810,55 @@ export default function TimeClockClient({
 
     const NON_WORKED_STATUSES = ['Reported_Sick', 'Cancelled', 'No_Show'];
 
-    const isShiftCancelledToday = useMemo(() => {
-        if (optimisticActiveShift) return false;
-        if (justReportedSick) return true;
-        if (todayTimeEntry) {
-            return todayTimeEntry.status === 'Reported_Sick' || todayTimeEntry.status === 'Cancelled';
+    const cancelledEntryToday = useMemo(() => {
+        if (optimisticActiveShift) return null;
+        if (todayTimeEntry && (todayTimeEntry.status === 'Reported_Sick' || todayTimeEntry.status === 'Cancelled')) {
+            return todayTimeEntry;
         }
-        const localTodayDateString = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-        return (recentShifts || []).some((s) => {
+        const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        return (recentShifts || []).find((s) => {
             if (s.status !== 'Reported_Sick' && s.status !== 'Cancelled') return false;
+            if (activeBooking?.id && (s as any).booking_id === activeBooking.id) return true;
             const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
             return shiftDateStr === localTodayDateString;
-        });
-    }, [optimisticActiveShift, justReportedSick, todayTimeEntry, recentShifts]);
+        }) || null;
+    }, [optimisticActiveShift, todayTimeEntry, recentShifts, currentTimeMs]);
+
+    // Cancelled Shift state stays visible during the shift and up to 4 hours after scheduled shift end (§ report-sick window)
+    const cancelledWindowEndMs = useMemo(() => {
+        if (activeBooking?.access_window?.close) {
+            const closeMs = new Date(activeBooking.access_window.close).getTime();
+            if (!isNaN(closeMs)) return closeMs;
+        }
+        if (activeBooking?.shift_end_time) {
+            const endMins = parseMinutesFromTimeStr(activeBooking.shift_end_time);
+            if (endMins !== null) {
+                const startMins = parseMinutesFromTimeStr(activeBooking.shift_start_time);
+                const anchor = cancelledEntryToday?.clock_in ? new Date(cancelledEntryToday.clock_in) : new Date(currentTimeMs);
+                const schedEnd = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), Math.floor(endMins / 60), endMins % 60, 0, 0);
+                if (startMins !== null && endMins <= startMins) {
+                    schedEnd.setDate(schedEnd.getDate() + 1);
+                }
+                return schedEnd.getTime() + 4 * 60 * 60 * 1000;
+            }
+        }
+        return null;
+    }, [activeBooking, cancelledEntryToday, currentTimeMs]);
+
+    const hasCancelledShiftRecord = Boolean(!optimisticActiveShift && (justReportedSick || cancelledEntryToday));
+    const isWithinCancelledWindow = cancelledWindowEndMs === null ? true : currentTimeMs <= cancelledWindowEndMs;
+
+    const isShiftCancelledToday = hasCancelledShiftRecord && isWithinCancelledWindow;
+
+    const isCancelledShiftExpired = useMemo(() => {
+        if (!hasCancelledShiftRecord || isWithinCancelledWindow) return false;
+        if (!activeBooking) return true;
+        const now = new Date(currentTimeMs);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const todayDateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const bookingEndDate = activeBooking.end_date || activeBooking.start_date;
+        return !bookingEndDate || todayDateStr >= bookingEndDate;
+    }, [hasCancelledShiftRecord, isWithinCancelledWindow, activeBooking, currentTimeMs]);
 
     // Compute effective completed hours worked today so it doesn't show 0.0h if page has not reloaded
     const displayWorkedHours = useMemo(() => {
@@ -1468,7 +1504,7 @@ export default function TimeClockClient({
 
     // ─── Render ───────────────────────────────────────────────────────────────
 
-    const isTotallyEmpty = !optimisticActiveShift && !activeBooking;
+    const isTotallyEmpty = !optimisticActiveShift && (!activeBooking || isCancelledShiftExpired);
 
     return (
         <div className="w-full space-y-dynamic">
@@ -1505,7 +1541,7 @@ export default function TimeClockClient({
                             Offline Mode
                         </span>
                     )}
-                    {activeBooking ? (
+                    {activeBooking && !isCancelledShiftExpired ? (
                         <Button
                             size="sm"
                             onClick={() => {

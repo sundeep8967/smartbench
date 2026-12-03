@@ -955,16 +955,19 @@ describe('TimeClockClient', () => {
         expect(screen.queryByText(/total break time recorded/i)).not.toBeInTheDocument();
     });
 
-    it('should render Shift Cancelled state (no billable hours, no timesheet, Cancelled Shift card) when Reported_Sick', () => {
+    it('should render Shift Cancelled state (no billable hours, no timesheet, Cancelled Shift card) when Reported_Sick within shift + 4h window', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
         const sickEntry: any = {
             id: 'shift-sick',
-            clock_in: '2026-12-03T04:58:00.000Z',
-            clock_out: '2026-12-03T04:58:00.000Z',
+            clock_in: now.toISOString(),
+            clock_out: now.toISOString(),
             break_start: null,
             break_end: null,
             total_break_minutes: 0,
             status: 'Reported_Sick',
-            notes: '[Reported Sick - 2026-12-03] Flu',
+            notes: `[Reported Sick - ${todayStr}] Flu`,
             project: { id: 'p1', name: 'Wegier Kitchen' },
         };
 
@@ -974,10 +977,16 @@ describe('TimeClockClient', () => {
                 recentShifts={[sickEntry]}
                 activeBooking={{
                     ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
                     lender_company_name: 'Peter Construction',
                     borrower_company: { id: 'b1', name: 'Hello Construction' },
                     shift_start_time: '00:00:00',
                     shift_end_time: '04:00:00',
+                    access_window: {
+                        open: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+                        close: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+                    },
                 } as any}
                 todayTimeEntry={sickEntry}
                 breakPolicy={null}
@@ -996,6 +1005,59 @@ describe('TimeClockClient', () => {
         expect(screen.queryByText('Completed Shift')).not.toBeInTheDocument();
         expect(screen.queryByText('Total Billable Hours')).not.toBeInTheDocument();
         expect(screen.queryByText(/today's timesheet/i)).not.toBeInTheDocument();
+    });
+
+    it('should hide Cancelled Shift state and show No Scheduled Shifts once > 4 hours after scheduled shift end', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const sevenHoursAgo = new Date(Date.now() - 7 * 3600 * 1000);
+        const sickEntry: any = {
+            id: 'shift-sick-expired',
+            clock_in: sevenHoursAgo.toISOString(),
+            clock_out: sevenHoursAgo.toISOString(),
+            break_start: null,
+            break_end: null,
+            total_break_minutes: 0,
+            status: 'Reported_Sick',
+            notes: `[Reported Sick - ${todayStr}] Flu`,
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        const portalDiv = document.createElement('div');
+        portalDiv.id = 'header-actions-portal';
+        document.body.appendChild(portalDiv);
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[sickEntry]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    lender_company_name: 'Peter Construction',
+                    borrower_company: { id: 'b1', name: 'Hello Construction' },
+                    shift_start_time: '00:00:00',
+                    shift_end_time: '04:00:00',
+                    // Shift ended 7 hours ago -> 4h post-shift window closed 3 hours ago
+                    access_window: {
+                        open: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+                        close: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+                    },
+                } as any}
+                todayTimeEntry={sickEntry}
+                breakPolicy={null}
+                totalHoursWorkedToday={0}
+                scheduledShiftHours={4}
+            />
+        );
+
+        expect(screen.getByText('No Scheduled Shifts')).toBeInTheDocument();
+        expect(screen.queryByText('Shift Cancelled')).not.toBeInTheDocument();
+        expect(screen.queryByText('Cancelled Shift')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /message thread/i })).not.toBeInTheDocument();
+        document.body.removeChild(portalDiv);
     });
 
     it('should show Supervisor Off Site and Supervisor On Site badge after shift start time (Clock In state)', () => {
