@@ -533,13 +533,14 @@ describe("Checkout Steps Layout Spacing", () => {
         // State 1: Zero chevrons / buttons
         expect(container.querySelectorAll("button")).toHaveLength(0);
 
-        // Lender Header Row: HELLO CONSTRUCTION (2 Workers • 8 hrs) $416.00
-        expect(screen.getByText(/HELLO CONSTRUCTION \(2 Workers • 8 hrs\)/i)).toBeInTheDocument();
+        // Lender Header Row: HELLO CONSTRUCTION + 2 Workers • 8 hrs + $416.00
+        expect(screen.getByText(/HELLO CONSTRUCTION/i)).toBeInTheDocument();
+        expect(screen.getByText(/2 Workers • 8 hrs/i)).toBeInTheDocument();
         expect(screen.getAllByText("$416.00")).toHaveLength(2); // Lender subtotal + Combined Labor Subtotal
 
-        // Worker Line Items: • {Name} • {H} hrs @ ${Rate}/hr ${LineTotal}
-        expect(screen.getByText(/• Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        // Worker Line Items: {Name} • {H} hrs @ ${Rate}/hr ${LineTotal}
+        expect(screen.getByText(/Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
         expect(screen.getAllByText("$208.00")).toHaveLength(2);
 
         // Financial rows:
@@ -573,14 +574,16 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(lenderButtons).toHaveLength(2);
 
         // Lender 1 (Hello Construction) should be expanded by default: shows Paul Hello, Dave Miller, Mark Davis
-        expect(screen.getByText(/HELLO CONSTRUCTION \(3 Workers • 12 hrs\)/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Mark Davis • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/HELLO CONSTRUCTION/i)).toBeInTheDocument();
+        expect(screen.getByText(/3 Workers • 12 hrs/i)).toBeInTheDocument();
+        expect(screen.getByText(/Paul Hello • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/Dave Miller • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/Mark Davis • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
 
         // Lender 2 (Peter Construction) should be collapsed by default: workers NOT in document yet
-        expect(screen.getByText(/PETER CONSTRUCTION \(2 Workers • 8 hrs\)/i)).toBeInTheDocument();
-        expect(screen.queryByText(/• John Ray/i)).toBeNull();
+        expect(screen.getByText(/PETER CONSTRUCTION/i)).toBeInTheDocument();
+        expect(screen.getByText(/2 Workers • 8 hrs/i)).toBeInTheDocument();
+        expect(screen.queryByText(/John Ray/i)).toBeNull();
 
         // Financial totals:
         // Labor: 624 + 416 = 1040.00
@@ -594,7 +597,7 @@ describe("Checkout Steps Layout Spacing", () => {
         fireEvent.click(lenderButtons[1]);
 
         // John Ray should now be visible!
-        expect(screen.getByText(/• John Ray • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/John Ray • 4 hrs @ \$52\/hr/i)).toBeInTheDocument();
     });
 
     it("Order Summary Pluralization: handles 1 Worker and 1 hr correctly", () => {
@@ -615,10 +618,11 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(screen.getByText("1 Worker")).toBeInTheDocument();
 
         // Lender header row: 1 Worker • 1 hr
-        expect(screen.getByText(/SOLO LLC \(1 Worker • 1 hr\)/i)).toBeInTheDocument();
+        expect(screen.getByText(/SOLO LLC/i)).toBeInTheDocument();
+        expect(screen.getByText(/1 Worker • 1 hr/i)).toBeInTheDocument();
 
         // Worker line item: 1 hr
-        expect(screen.getByText(/• Lone Ranger • 1 hr @ \$65\/hr/i)).toBeInTheDocument();
+        expect(screen.getByText(/Lone Ranger • 1 hr @ \$65\/hr/i)).toBeInTheDocument();
     });
 
     it("Order Summary (State 2): Multi-Lender Low Density (2 Lenders, 2 Workers) has chevrons and ALL expanded initially", () => {
@@ -634,13 +638,13 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(buttons).toHaveLength(2);
 
         // Both lenders are expanded initially
-        expect(screen.getByText(/• Worker One/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Worker Two/i)).toBeInTheDocument();
+        expect(screen.getByText(/Worker One/i)).toBeInTheDocument();
+        expect(screen.getByText(/Worker Two/i)).toBeInTheDocument();
 
         // User can collapse Lender 1
         fireEvent.click(buttons[0]);
-        expect(screen.queryByText(/• Worker One/i)).toBeNull();
-        expect(screen.getByText(/• Worker Two/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Worker One/i)).toBeNull();
+        expect(screen.getByText(/Worker Two/i)).toBeInTheDocument();
     });
 
     it("Order Summary (State 4): Single Lender Bulk Dispatch (1 Lender, 4 Workers) has chevron and is collapsible", () => {
@@ -658,13 +662,13 @@ describe("Checkout Steps Layout Spacing", () => {
         expect(buttons).toHaveLength(1);
 
         // All 4 workers visible initially
-        expect(screen.getByText(/• Worker 1/i)).toBeInTheDocument();
-        expect(screen.getByText(/• Worker 4/i)).toBeInTheDocument();
+        expect(screen.getByText(/Worker 1/i)).toBeInTheDocument();
+        expect(screen.getByText(/Worker 4/i)).toBeInTheDocument();
 
         // User can collapse the single lender
         fireEvent.click(buttons[0]);
-        expect(screen.queryByText(/• Worker 1/i)).toBeNull();
-        expect(screen.queryByText(/• Worker 4/i)).toBeNull();
+        expect(screen.queryByText(/Worker 1/i)).toBeNull();
+        expect(screen.queryByText(/Worker 4/i)).toBeNull();
     });
 
     it("CheckoutProgressBar: renders 7-step layout with desktop stepper and labels", () => {
