@@ -71,8 +71,16 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "You are not currently checked into this project." }, { status: 400 });
         }
 
-        // 2. Fetch all bookings for this borrower company today
-        const { data: companyBookings } = await adminSupabase
+        // 2. Fetch active bookings for this borrower company / site contact within the current +/- 24h window
+        // (excludes stale past-date bookings while preserving overnight shifts)
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const toUtcDateStr = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+        const yesterdayStr = toUtcDateStr(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+        const tomorrowStr = toUtcDateStr(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+        const thirtySixHoursAgoIso = new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString();
+
+        let bookingsQuery = adminSupabase
             .from('bookings')
             .select(`
                 id,
@@ -83,11 +91,19 @@ export async function POST(request: NextRequest) {
                 project:projects(id, name)
             `)
             .or(`borrower_company_id.eq.${member.company_id},primary_site_contact_id.eq.${user.id}`)
-            .in('status', ['Confirmed', 'Active', 'confirmed', 'active']);
+            .in('status', ['Confirmed', 'Active', 'confirmed', 'active'])
+            .lte('start_date', tomorrowStr)
+            .gte('end_date', yesterdayStr);
+
+        if (typeof project_id === 'string' && project_id.trim()) {
+            bookingsQuery = bookingsQuery.eq('project_id', project_id.trim());
+        }
+
+        const { data: companyBookings } = await bookingsQuery;
 
         const bookingIds = (companyBookings || []).map(b => b.id);
 
-        // 3. Find any active time entries (workers still clocked in)
+        // 3. Find any recent active time entries (workers still clocked in within the active shift window)
         let activeEntries: any[] = [];
         if (bookingIds.length > 0) {
             const { data: entries } = await adminSupabase
@@ -95,7 +111,8 @@ export async function POST(request: NextRequest) {
                 .select('id, user_id, booking_id, clock_in, clock_out, status')
                 .in('booking_id', bookingIds)
                 .eq('status', 'Active')
-                .is('clock_out', null);
+                .is('clock_out', null)
+                .gte('clock_in', thirtySixHoursAgoIso);
             activeEntries = entries || [];
         }
 
