@@ -38,6 +38,17 @@ vi.mock('@/lib/offline-sync', () => ({
     isOnline: vi.fn().mockReturnValue(true),
 }));
 
+vi.mock('@/lib/supabase/client', () => ({
+    createClient: vi.fn(() => ({
+        storage: {
+            from: vi.fn(() => ({
+                upload: vi.fn().mockResolvedValue({ data: { path: 'clock_out_test.jpg' }, error: null }),
+                getPublicUrl: vi.fn(() => ({ data: { publicUrl: 'https://example.com/clock_out_test.jpg' } })),
+            })),
+        },
+    })),
+}));
+
 // Minimal mock booking for tests
 const mockBooking = {
     id: 'booking-1',
@@ -795,7 +806,7 @@ describe('TimeClockClient', () => {
         expect(screen.queryByRole('button', { name: /take break/i })).not.toBeInTheDocument();
     });
 
-    it('should render STATE G (WORKER - REVIEW TIME SHEET): open Review Timesheet modal formatted like Today\'s Timesheet with sequential events', async () => {
+    it('should render STATE G (WORKER - REVIEW TIME SHEET): read-only initially with Scheduled/Actual Hours cards, Edit toggle, and photo capture on Confirm & Clock Out', async () => {
         const completedBreaksNotes = '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:15:00.000Z","duration_minutes":15}]]';
         const activeShiftReadyToClockOut: any = {
             id: 'shift-g',
@@ -824,7 +835,7 @@ describe('TimeClockClient', () => {
                 breakPolicy={{
                     break_required_after_hours: 4,
                     break_duration_minutes: 15,
-                    break_is_paid: true,
+                    break_is_paid: false,
                     lunch_required_after_hours: 6,
                     lunch_duration_minutes: 30,
                     lunch_is_paid: false,
@@ -835,15 +846,60 @@ describe('TimeClockClient', () => {
         const clockOutBtn = screen.getByRole('button', { name: /clock out/i });
         fireEvent.click(clockOutBtn);
 
-        // Modal title and sequential layout
-        expect(screen.getByText(/Review Timesheet \(Clock Out\)/i)).toBeInTheDocument();
-        expect(screen.getByText(/You can clock out at any time. Early clock-outs are permitted and recorded accurately./i)).toBeInTheDocument();
-        expect(screen.getByText('Clock In')).toBeInTheDocument();
-        expect(screen.getAllByText('Break Start').length).toBeGreaterThanOrEqual(1);
-        expect(screen.getAllByText('Break End').length).toBeGreaterThanOrEqual(1);
-        expect(screen.getAllByText('Clock Out').length).toBeGreaterThanOrEqual(1);
-        expect(screen.getByText('Total Break Time (Minutes)')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /confirm & clock out/i })).toBeInTheDocument();
+        // Modal title & summary cards
+        expect(screen.getByText(/Review Timesheet & Clock Out/i)).toBeInTheDocument();
+        expect(screen.getByText('Scheduled Hours')).toBeInTheDocument();
+        expect(screen.getByText('Actual Hours')).toBeInTheDocument();
+        expect(screen.getAllByText('Billable Hours:')).toHaveLength(2);
+        expect(screen.getAllByText('Non-Billable Hours:')).toHaveLength(2);
+
+        // Fields initially disabled (not editable)
+        const clockInInput = screen.getByLabelText('Clock In') as HTMLInputElement;
+        const breakStartInput = screen.getByLabelText('Break Start') as HTMLInputElement;
+        const breakEndInput = screen.getByLabelText('Break End') as HTMLInputElement;
+        const clockOutInput = screen.getByLabelText('Clock Out') as HTMLInputElement;
+
+        expect(clockInInput).toBeDisabled();
+        expect(breakStartInput).toBeDisabled();
+        expect(breakEndInput).toBeDisabled();
+        expect(clockOutInput).toBeDisabled();
+
+        // Clicking Edit unlocks fields, edits break end (10:00 -> 10:20 local time), then clicks Done
+        fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+        expect(clockInInput).not.toBeDisabled();
+        expect(breakStartInput).not.toBeDisabled();
+        expect(breakEndInput).not.toBeDisabled();
+        expect(clockOutInput).not.toBeDisabled();
+
+        fireEvent.change(breakStartInput, { target: { value: '10:00' } });
+        fireEvent.change(breakEndInput, { target: { value: '10:20' } });
+        fireEvent.click(screen.getByRole('button', { name: /^Done$/i }));
+        expect(breakEndInput).toBeDisabled();
+
+        // Confirm & Clock Out triggers modal photo input and preserves edited break minutes even after Done
+        const confirmBtn = screen.getByRole('button', { name: /confirm & clock out/i });
+        const fileInput = screen.getByTestId('clock-out-photo-input') as HTMLInputElement;
+        const clickSpy = vi.spyOn(fileInput, 'click').mockImplementation(() => {});
+
+        fireEvent.click(confirmBtn);
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+
+        const file = new File(['photo'], 'clockout.jpg', { type: 'image/jpeg' });
+        fireEvent.change(fileInput, { target: { files: [file] } });
+
+        await vi.waitFor(() => {
+            expect(timeClockAction).toHaveBeenCalledWith(
+                'clock_out',
+                'proj-1',
+                'shift-g',
+                null,
+                'https://example.com/clock_out_test.jpg',
+                expect.objectContaining({
+                    total_break_minutes: 20,
+                    notes: expect.stringContaining('"duration_minutes":20'),
+                })
+            );
+        });
     });
 
     it('should render STATE H (SHIFT COMPLETED): metric boxes, Completed Shift card, and locked timesheet without edit icons or orange banner', () => {

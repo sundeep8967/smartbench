@@ -637,6 +637,7 @@ CREATE TABLE IF NOT EXISTS public.time_entries (
     verified_at                    timestamp with time zone,
     verified_by                    uuid,
     project_photo_url              text,
+    clock_out_photo_url            text,
     travel_duration_minutes        integer              DEFAULT 0                      NOT NULL,
     is_draft                       boolean              DEFAULT false                  NOT NULL,
     submitted_at                   timestamp with time zone,

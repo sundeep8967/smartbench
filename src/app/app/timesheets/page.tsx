@@ -63,6 +63,7 @@ interface TimeEntry {
     break_end?: string | null;
     edit_audit_log?: any[] | null;
     project_photo_url?: string | null;
+    clock_out_photo_url?: string | null;
     created_at?: string;
     worker?: { id: string; full_name: string; email: string } | null;
     project?: { name: string; address: string; lat?: number | null; lng?: number | null; city?: string | null; state?: string | null; zip?: string | null } | null;
@@ -1181,44 +1182,90 @@ export default function TimesheetsPage() {
                                     );
                                 })()}
 
-                                {/* Clock-in Photo Verification & Metadata */}
-                                {detailEntry.project_photo_url && (
-                                    <div className="border border-gray-200 rounded-xl p-4">
-                                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                            <FileText size={13} className="text-primary" /> Start of Shift Photo
-                                        </h4>
-                                        <div className="flex flex-col sm:flex-row gap-4 items-start">
-                                            <a
-                                                href={detailEntry.project_photo_url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
-                                            >
-                                                <img
-                                                    src={detailEntry.project_photo_url}
-                                                    alt="Clock-in proof"
-                                                    className="w-36 h-36 object-cover transition-transform group-hover:scale-105"
-                                                />
-                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
-                                                    <ExternalLink size={14} className="mr-1" /> View Full
-                                                </div>
-                                            </a>
-                                            <div className="text-xs space-y-2 flex-1">
-                                                <div>
-                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
-                                                    <span className="text-gray-900 font-medium">
-                                                        {new Date(detailEntry.clock_in).toLocaleString("en-US", {
-                                                            month: "short",
-                                                            day: "numeric",
-                                                            year: "numeric",
-                                                            hour: "2-digit",
-                                                            minute: "2-digit",
-                                                            second: "2-digit",
-                                                        })}
-                                                    </span>
+                                {/* Clock-in / Clock-out Photo Verification & Metadata */}
+                                {(detailEntry.project_photo_url || detailEntry.clock_out_photo_url) && (
+                                    <div className="border border-gray-200 rounded-xl p-4 space-y-4">
+                                        {detailEntry.project_photo_url && (
+                                            <div>
+                                                <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                                    <FileText size={13} className="text-primary" /> Start of Shift Photo
+                                                </h4>
+                                                <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                                    <a
+                                                        href={detailEntry.project_photo_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
+                                                    >
+                                                        <img
+                                                            src={detailEntry.project_photo_url}
+                                                            alt="Clock-in proof"
+                                                            className="w-36 h-36 object-cover transition-transform group-hover:scale-105"
+                                                        />
+                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
+                                                            <ExternalLink size={14} className="mr-1" /> View Full
+                                                        </div>
+                                                    </a>
+                                                    <div className="text-xs space-y-2 flex-1">
+                                                        <div>
+                                                            <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
+                                                            <span className="text-gray-900 font-medium">
+                                                                {new Date(detailEntry.clock_in).toLocaleString("en-US", {
+                                                                    month: "short",
+                                                                    day: "numeric",
+                                                                    year: "numeric",
+                                                                    hour: "2-digit",
+                                                                    minute: "2-digit",
+                                                                    second: "2-digit",
+                                                                })}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
+                                        )}
+
+                                        {detailEntry.clock_out_photo_url && (
+                                            <div className={detailEntry.project_photo_url ? "pt-4 border-t border-gray-100" : ""}>
+                                                <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                                    <FileText size={13} className="text-red-600" /> End of Shift Photo
+                                                </h4>
+                                                <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                                    <a
+                                                        href={detailEntry.clock_out_photo_url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
+                                                    >
+                                                        <img
+                                                            src={detailEntry.clock_out_photo_url}
+                                                            alt="Clock-out proof"
+                                                            className="w-36 h-36 object-cover transition-transform group-hover:scale-105"
+                                                        />
+                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
+                                                            <ExternalLink size={14} className="mr-1" /> View Full
+                                                        </div>
+                                                    </a>
+                                                    {detailEntry.clock_out && (
+                                                        <div className="text-xs space-y-2 flex-1">
+                                                            <div>
+                                                                <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
+                                                                <span className="text-gray-900 font-medium">
+                                                                    {new Date(detailEntry.clock_out).toLocaleString("en-US", {
+                                                                        month: "short",
+                                                                        day: "numeric",
+                                                                        year: "numeric",
+                                                                        hour: "2-digit",
+                                                                        minute: "2-digit",
+                                                                        second: "2-digit",
+                                                                    })}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 

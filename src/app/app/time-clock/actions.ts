@@ -21,6 +21,7 @@ export async function timeClockAction(
         clock_out?: string;
         total_break_minutes?: number;
         travel_duration_minutes?: number;
+        notes?: string;
     }
 ) {
     try {
@@ -322,6 +323,9 @@ export async function timeClockAction(
                 ...(existingEntry?.system_clock_out ? {} : { system_clock_out: systemClockOut }),
             };
 
+            if (photoUrl) {
+                updatePayload.clock_out_photo_url = photoUrl;
+            }
             if (draftData?.clock_in) {
                 updatePayload.clock_in = new Date(draftData.clock_in).toISOString();
             }
@@ -330,6 +334,9 @@ export async function timeClockAction(
             }
             if (draftData?.travel_duration_minutes !== undefined) {
                 updatePayload.travel_duration_minutes = draftData.travel_duration_minutes;
+            }
+            if (draftData?.notes !== undefined) {
+                updatePayload.notes = draftData.notes;
             }
 
             const { error } = await supabase

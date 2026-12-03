@@ -1328,6 +1328,7 @@ export type Database = {
           break_start: string | null
           clock_in: string
           clock_out: string | null
+          clock_out_photo_url: string | null
           company_id: string
           created_at: string | null
           gps_clock_in: Json | null
@@ -1361,6 +1362,7 @@ export type Database = {
           break_start?: string | null
           clock_in?: string
           clock_out?: string | null
+          clock_out_photo_url?: string | null
           company_id: string
           created_at?: string | null
           gps_clock_in?: Json | null
@@ -1394,6 +1396,7 @@ export type Database = {
           break_start?: string | null
           clock_in?: string
           clock_out?: string | null
+          clock_out_photo_url?: string | null
           company_id?: string
           created_at?: string | null
           gps_clock_in?: Json | null

@@ -357,9 +357,10 @@ export default function TimeClockClient({
 
     const [gpsStatus, setGpsStatus] = useState<"idle" | "capturing" | "captured" | "denied">("idle");
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const clockOutFileInputRef = useRef<HTMLInputElement>(null);
     const autoClockInTriggeredRef = useRef<boolean>(false);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
-    const [photoCaptureMode, setPhotoCaptureMode] = useState<"clock_in" | "im_here">("clock_in");
+    const [photoCaptureMode, setPhotoCaptureMode] = useState<"clock_in" | "im_here" | "clock_out">("clock_in");
 
     // Worker On-Site Check-in ("I'm Here") and Early Start states
     const [isCheckedInOnSite, setIsCheckedInOnSite] = useState<boolean>(Boolean(activeBooking?.worker_checked_in));
@@ -370,11 +371,25 @@ export default function TimeClockClient({
 
     // Draft Mode (Clock Out review)
     const [isDraftModeOpen, setIsDraftModeOpen] = useState(false);
+    const [isDraftEditing, setIsDraftEditing] = useState(false);
     const [draftClockIn, setDraftClockIn] = useState("");
     const [draftClockOut, setDraftClockOut] = useState("");
+    const [draftBreakSlots, setDraftBreakSlots] = useState<Record<"break1" | "lunch" | "break2", { start: string; end: string }>>({
+        break1: { start: "", end: "" },
+        lunch: { start: "", end: "" },
+        break2: { start: "", end: "" },
+    });
     const [draftBreakMins, setDraftBreakMins] = useState<number>(0);
     const [draftTravelMins, setDraftTravelMins] = useState<number>(0);
     const [draftSubmitting, setDraftSubmitting] = useState(false);
+    const hasDraftBreaksEditedRef = useRef(false);
+    const pendingClockOutDraftRef = useRef<{
+        clock_in?: string;
+        clock_out?: string;
+        total_break_minutes?: number;
+        travel_duration_minutes?: number;
+        notes?: string;
+    } | null>(null);
 
     // Sick Report Modal (Legal.md §7)
     const [isSickModalOpen, setIsSickModalOpen] = useState(false);
@@ -1055,7 +1070,7 @@ export default function TimeClockClient({
     const handleAction = async (
         action: "clock_in" | "clock_out" | "start_break" | "end_break" | "start_travel" | "end_travel",
         photoUrl?: string,
-        draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number }
+        draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number; notes?: string }
     ) => {
         if (action !== "clock_in" && isOptimistic) {
             toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
@@ -1104,12 +1119,18 @@ export default function TimeClockClient({
                         break_end: null,
                         total_break_minutes: draftData?.total_break_minutes ?? (optimisticActiveShift?.total_break_minutes || todayTimeEntry?.total_break_minutes || 0),
                         status: 'Pending_Verification',
-                        notes: optimisticActiveShift?.notes || todayTimeEntry?.notes || null,
+                        notes: draftData?.notes ?? (optimisticActiveShift?.notes || todayTimeEntry?.notes || null),
                     });
                 }
                 const messages: Record<string, string> = {
                     clock_in: `Clocked in!${gps ? " 📍 Location captured." : " (no GPS)"}`,
-                    clock_out: `Clocked out!${gps ? " 📍 Location captured." : " (no GPS)"}`,
+                    clock_out: photoUrl && gps
+                        ? "Clocked out! 📸 Photo & 📍 Location captured."
+                        : photoUrl
+                        ? "Clocked out! 📸 Photo captured. (no GPS)"
+                        : gps
+                        ? "Clocked out! 📍 Location captured."
+                        : "Clocked out! (no GPS)",
                     start_break: "Break started.",
                     end_break: "Break ended.",
                     start_travel: "Travel time started.",
@@ -1131,15 +1152,52 @@ export default function TimeClockClient({
 
     // ─── Draft Mode (Clock Out review) ───────────────────────────────────────
 
+    const toHHMMInput = (iso?: string | null) => {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return "";
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+
+    const calcBreakSlotMinutes = (
+        slots: Record<"break1" | "lunch" | "break2", { start: string; end: string }>
+    ): number | null => {
+        let total = 0;
+        let hasValidPair = false;
+        (["break1", "lunch", "break2"] as const).forEach((id) => {
+            const { start, end } = slots[id];
+            if (start && end) {
+                const [sh, sm] = start.split(":").map(Number);
+                const [eh, em] = end.split(":").map(Number);
+                if (!isNaN(sh) && !isNaN(eh)) {
+                    let diff = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                    if (diff < 0) diff += 24 * 60;
+                    total += diff;
+                    hasValidPair = true;
+                }
+            }
+        });
+        return hasValidPair ? total : null;
+    };
+
     const openDraftMode = () => {
         if (isOptimistic) {
             toast({ title: "Wait", description: "Please wait a moment while your shift is registered.", variant: "default" });
             return;
         }
         if (!optimisticActiveShift) return;
+        setIsDraftEditing(false);
+        hasDraftBreaksEditedRef.current = false;
         const now = new Date();
-        setDraftClockOut(now.toTimeString().substring(0, 5));
-        setDraftClockIn(new Date(optimisticActiveShift.clock_in).toTimeString().substring(0, 5));
+        setDraftClockOut(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
+        setDraftClockIn(toHHMMInput(optimisticActiveShift.clock_in));
+
+        const parsedBreaks = parseBreaksFromEntry(optimisticActiveShift as TodayTimeEntry);
+        setDraftBreakSlots({
+            break1: { start: toHHMMInput(parsedBreaks.break1.start), end: toHHMMInput(parsedBreaks.break1.end) },
+            lunch: { start: toHHMMInput(parsedBreaks.lunch.start), end: toHHMMInput(parsedBreaks.lunch.end) },
+            break2: { start: toHHMMInput(parsedBreaks.break2.start), end: toHHMMInput(parsedBreaks.break2.end) },
+        });
 
         let breakMins = optimisticActiveShift.total_break_minutes || 0;
         if (optimisticActiveShift.break_start) {
@@ -1155,53 +1213,112 @@ export default function TimeClockClient({
         setIsDraftModeOpen(true);
     };
 
+    const buildClockOutDraftPayload = () => {
+        if (!optimisticActiveShift) return null;
+        const baseClockIn = new Date(optimisticActiveShift.clock_in);
+        const [inH, inM] = draftClockIn.split(":").map(Number);
+        const [outH, outM] = draftClockOut.split(":").map(Number);
+
+        const inDate = new Date(
+            baseClockIn.getFullYear(),
+            baseClockIn.getMonth(),
+            baseClockIn.getDate(),
+            inH,
+            inM || 0,
+            0,
+            0
+        );
+
+        const crossesMidnight = (outH * 60 + (outM || 0)) < (inH * 60 + (inM || 0));
+        let outDate = new Date(
+            baseClockIn.getFullYear(),
+            baseClockIn.getMonth(),
+            baseClockIn.getDate(),
+            outH,
+            outM || 0,
+            0,
+            0
+        );
+
+        // If outDate is earlier than inDate (e.g. shift crossed midnight from 11pm to 3am), advance outDate by 1 day
+        if (crossesMidnight && outDate.getTime() < inDate.getTime()) {
+            outDate = new Date(outDate.getTime() + 24 * 60 * 60 * 1000);
+        }
+
+        const toDateOnShift = (hhmm: string) => {
+            const [hh, mm] = hhmm.split(":").map(Number);
+            const d = new Date(
+                baseClockIn.getFullYear(),
+                baseClockIn.getMonth(),
+                baseClockIn.getDate(),
+                hh,
+                mm || 0,
+                0,
+                0
+            );
+            if (crossesMidnight && d.getTime() < inDate.getTime()) {
+                d.setDate(d.getDate() + 1);
+            }
+            return d;
+        };
+
+        // Rebuild [BREAKS_JSON] if any break slots are present or edited
+        let updatedNotes = optimisticActiveShift.notes || undefined;
+        const editedBreaksList: Array<{ start: string; end: string; duration_minutes: number }> = [];
+        (["break1", "lunch", "break2"] as const).forEach((id) => {
+            const { start, end } = draftBreakSlots[id];
+            if (start && end) {
+                const bStart = toDateOnShift(start);
+                let bEnd = toDateOnShift(end);
+                if (bEnd.getTime() < bStart.getTime()) {
+                    bEnd = new Date(bEnd.getTime() + 24 * 60 * 60 * 1000);
+                }
+                const dur = Math.max(0, Math.round((bEnd.getTime() - bStart.getTime()) / 60000));
+                editedBreaksList.push({
+                    start: bStart.toISOString(),
+                    end: bEnd.toISOString(),
+                    duration_minutes: dur,
+                });
+            }
+        });
+
+        if (editedBreaksList.length > 0 && hasDraftBreaksEditedRef.current) {
+            const baseNotes = (optimisticActiveShift.notes || "").replace(/\[BREAKS_JSON:\[[\s\S]*?\]\]/g, "").trim();
+            updatedNotes = `${baseNotes ? baseNotes + " " : ""}[BREAKS_JSON:${JSON.stringify(editedBreaksList)}]`;
+        }
+
+        return {
+            clock_in: inDate.toISOString(),
+            clock_out: outDate.toISOString(),
+            total_break_minutes: draftBreakMins,
+            travel_duration_minutes: draftTravelMins,
+            ...(updatedNotes !== undefined ? { notes: updatedNotes } : {}),
+        };
+    };
+
     const handleDraftModeSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!optimisticActiveShift) return;
-        setDraftSubmitting(true);
-        try {
-            // Parse draft clock-in and clock-out using local calendar components from original clock_in
-            const baseClockIn = new Date(optimisticActiveShift.clock_in);
-            const [inH, inM] = draftClockIn.split(":").map(Number);
-            const [outH, outM] = draftClockOut.split(":").map(Number);
+        const draftPayload = buildClockOutDraftPayload();
+        if (!draftPayload) return;
 
-            const inDate = new Date(
-                baseClockIn.getFullYear(),
-                baseClockIn.getMonth(),
-                baseClockIn.getDate(),
-                inH,
-                inM,
-                0,
-                0
-            );
+        pendingClockOutDraftRef.current = draftPayload;
 
-            let outDate = new Date(
-                baseClockIn.getFullYear(),
-                baseClockIn.getMonth(),
-                baseClockIn.getDate(),
-                outH,
-                outM,
-                0,
-                0
-            );
-
-            // If outDate is earlier than inDate (e.g. shift crossed midnight from 11pm to 3am), advance outDate by 1 day
-            if (outDate.getTime() < inDate.getTime()) {
-                outDate = new Date(outDate.getTime() + 24 * 60 * 60 * 1000);
+        if (!navigator.onLine) {
+            setDraftSubmitting(true);
+            try {
+                await handleAction("clock_out", undefined, draftPayload);
+                setIsDraftModeOpen(false);
+            } catch (err: any) {
+                toast({ title: "Error", description: err.message, variant: "destructive" });
+            } finally {
+                setDraftSubmitting(false);
             }
-
-            await handleAction("clock_out", undefined, {
-                clock_in: inDate.toISOString(),
-                clock_out: outDate.toISOString(),
-                total_break_minutes: draftBreakMins,
-                travel_duration_minutes: draftTravelMins,
-            });
-            setIsDraftModeOpen(false);
-        } catch (err: any) {
-            toast({ title: "Error", description: err.message, variant: "destructive" });
-        } finally {
-            setDraftSubmitting(false);
+            return;
         }
+
+        setPhotoCaptureMode("clock_out");
+        (clockOutFileInputRef.current || fileInputRef.current)?.click();
     };
 
     // ─── Clock In / I'm Here handler ─────────────────────────────────────────
@@ -1322,6 +1439,16 @@ export default function TimeClockClient({
                     description: "Site supervisor has been notified that you are on site. You will be clocked in automatically at shift start.",
                 });
                 router.refresh();
+            } else if (photoCaptureMode === "clock_out") {
+                setDraftSubmitting(true);
+                try {
+                    const pendingDraft = pendingClockOutDraftRef.current || undefined;
+                    await handleAction("clock_out", urlData.publicUrl, pendingDraft);
+                    pendingClockOutDraftRef.current = null;
+                    setIsDraftModeOpen(false);
+                } finally {
+                    setDraftSubmitting(false);
+                }
             } else {
                 await handleAction("clock_in", urlData.publicUrl);
             }
@@ -1330,6 +1457,7 @@ export default function TimeClockClient({
         } finally {
             setUploadingPhoto(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
+            if (clockOutFileInputRef.current) clockOutFileInputRef.current.value = "";
         }
     };
 
@@ -1885,98 +2013,212 @@ export default function TimeClockClient({
                                     />
                                 )}
 
-                                {/* Review Timesheet (Draft Mode) Dialog — STATE G */}
-                                <Dialog open={isDraftModeOpen} onOpenChange={setIsDraftModeOpen}>
-                                    <DialogContent className="sm:max-w-[480px]">
+                                {/* Review Timesheet & Clock Out Dialog — STATE I */}
+                                <Dialog open={isDraftModeOpen} onOpenChange={(open) => { setIsDraftModeOpen(open); if (!open) { setIsDraftEditing(false); hasDraftBreaksEditedRef.current = false; } }}>
+                                    <DialogContent className="sm:max-w-[480px]" aria-describedby={undefined}>
+                                        <input
+                                            ref={clockOutFileInputRef}
+                                            data-testid="clock-out-photo-input"
+                                            type="file"
+                                            accept="image/*"
+                                            capture="environment"
+                                            className="hidden"
+                                            onChange={handleFileChange}
+                                        />
                                         <DialogHeader>
                                             <DialogTitle className="text-lg font-bold text-gray-900">
-                                                Review Timesheet (Clock Out)
+                                                Review Timesheet &amp; Clock Out
                                             </DialogTitle>
-                                            <p className="text-xs text-text-tertiary mt-1">
-                                                You can clock out at any time. Early clock-outs are permitted and recorded accurately.
-                                            </p>
                                         </DialogHeader>
-                                        
-                                        <div className="space-y-4 py-2">
-                                            {/* Clock In */}
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-bold text-gray-700">Clock In</Label>
-                                                <Input
-                                                    type="time"
-                                                    value={draftClockIn}
-                                                    onChange={(e) => setDraftClockIn(e.target.value)}
-                                                    className="font-mono text-sm h-11 rounded-xl"
-                                                />
-                                            </div>
 
-                                            {/* Sequential Breaks display */}
-                                            {(() => {
-                                                const parsed = parseBreaksFromEntry(optimisticActiveShift);
-                                                const sections = getBreakSections(effectiveScheduledShiftHours, breakPolicy);
-                                                if (sections.length === 0 && !parsed.break1.start && !parsed.lunch.start) return null;
-                                                return (
-                                                    <div className="space-y-3 pt-1">
-                                                        {sections.map(s => {
-                                                            const slot = parsed[s.id] || { start: null, end: null };
-                                                            return (
-                                                                <div key={s.id} className="grid grid-cols-2 gap-3">
-                                                                    <div className="space-y-1.5">
-                                                                        <Label className="text-xs font-semibold text-gray-600">{s.startLabel}</Label>
-                                                                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 font-mono text-sm text-gray-800">
-                                                                            {isoTo12h(slot.start)}
-                                                                        </div>
-                                                                    </div>
-                                                                    <div className="space-y-1.5">
-                                                                        <Label className="text-xs font-semibold text-gray-600">{s.endLabel}</Label>
-                                                                        <div className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 font-mono text-sm text-gray-800">
-                                                                            {isoTo12h(slot.end)}
-                                                                        </div>
-                                                                    </div>
+                                        {(() => {
+                                            const formatSummaryHours = (h: number) => {
+                                                const rounded = Math.round(h * 100) / 100;
+                                                if (rounded <= 0) return "0";
+                                                if (Number.isInteger(rounded)) return String(rounded);
+                                                const str = String(rounded);
+                                                return str.startsWith("0.") ? str.slice(1) : str;
+                                            };
+
+                                            const sections = getBreakSections(effectiveScheduledShiftHours, breakPolicy);
+                                            const scheduledBreakMins = sections.reduce((sum, s) => sum + (s.durationMins || 0), 0);
+                                            const scheduledNonBillableHrs = scheduledBreakMins / 60;
+                                            const scheduledBillableHrs = Math.max(0, effectiveScheduledShiftHours - scheduledNonBillableHrs);
+
+                                            let actualElapsedMins = 0;
+                                            if (draftClockIn && draftClockOut) {
+                                                const [inH, inM] = draftClockIn.split(":").map(Number);
+                                                const [outH, outM] = draftClockOut.split(":").map(Number);
+                                                if (!isNaN(inH) && !isNaN(outH)) {
+                                                    actualElapsedMins = (outH * 60 + (outM || 0)) - (inH * 60 + (inM || 0));
+                                                    if (actualElapsedMins < 0) actualElapsedMins += 24 * 60;
+                                                }
+                                            }
+                                            const actualNonBillableHrs = Math.max(0, draftBreakMins) / 60;
+                                            const actualBillableHrs = Math.max(0, actualElapsedMins - Math.max(0, draftBreakMins)) / 60;
+
+                                            const handleBreakSlotChange = (
+                                                slotId: "break1" | "lunch" | "break2",
+                                                field: "start" | "end",
+                                                val: string
+                                            ) => {
+                                                hasDraftBreaksEditedRef.current = true;
+                                                setDraftBreakSlots((prev) => {
+                                                    const next = {
+                                                        ...prev,
+                                                        [slotId]: { ...prev[slotId], [field]: val },
+                                                    };
+                                                    const recomputed = calcBreakSlotMinutes(next);
+                                                    if (recomputed !== null) {
+                                                        setDraftBreakMins(recomputed);
+                                                    }
+                                                    return next;
+                                                });
+                                            };
+
+                                            return (
+                                                <div className="space-y-4 py-1">
+                                                    {/* Scheduled Hours & Actual Hours Summary Cards */}
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        <div className="border border-gray-300 rounded-2xl p-3.5 bg-white">
+                                                            <p className="text-sm font-bold text-gray-900 text-center mb-2">
+                                                                Scheduled Hours
+                                                            </p>
+                                                            <div className="space-y-1 text-xs sm:text-sm text-gray-800">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span>Billable Hours:</span>
+                                                                    <span className="font-mono font-medium tabular-nums">
+                                                                        {formatSummaryHours(scheduledBillableHrs)}
+                                                                    </span>
                                                                 </div>
-                                                            );
-                                                        })}
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span>Non-Billable Hours:</span>
+                                                                    <span className="font-mono font-medium tabular-nums">
+                                                                        {formatSummaryHours(scheduledNonBillableHrs)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="border border-gray-300 rounded-2xl p-3.5 bg-white">
+                                                            <p className="text-sm font-bold text-gray-900 text-center mb-2">
+                                                                Actual Hours
+                                                            </p>
+                                                            <div className="space-y-1 text-xs sm:text-sm text-gray-800">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span>Billable Hours:</span>
+                                                                    <span className="font-mono font-medium tabular-nums">
+                                                                        {formatSummaryHours(actualBillableHrs)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span>Non-Billable Hours:</span>
+                                                                    <span className="font-mono font-medium tabular-nums">
+                                                                        {formatSummaryHours(actualNonBillableHrs)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                );
-                                            })()}
 
-                                            {/* Clock Out */}
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-bold text-gray-700">Clock Out</Label>
-                                                <Input
-                                                    type="time"
-                                                    value={draftClockOut}
-                                                    onChange={(e) => setDraftClockOut(e.target.value)}
-                                                    className="font-mono text-sm h-11 rounded-xl"
-                                                />
-                                            </div>
+                                                    {/* Clock In */}
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="review-clock-in" className="text-xs font-bold text-gray-700">Clock In</Label>
+                                                        <Input
+                                                            id="review-clock-in"
+                                                            type="time"
+                                                            value={draftClockIn}
+                                                            disabled={!isDraftEditing}
+                                                            onChange={(e) => setDraftClockIn(e.target.value)}
+                                                            className="font-mono text-sm h-11 rounded-xl disabled:bg-gray-50 disabled:text-gray-800 disabled:opacity-100"
+                                                        />
+                                                    </div>
 
-                                            {/* Total Break Minutes */}
-                                            <div className="space-y-1.5 pt-1">
-                                                <Label className="text-xs font-bold text-gray-700">Total Break Time (Minutes)</Label>
-                                                <Input
-                                                    type="number"
-                                                    min="0"
-                                                    value={draftBreakMins}
-                                                    onChange={(e) => setDraftBreakMins(parseInt(e.target.value) || 0)}
-                                                    className="font-mono text-sm h-11 rounded-xl"
-                                                />
-                                            </div>
-                                        </div>
+                                                    {/* Sequential Breaks display */}
+                                                    {(sections.length > 0 || Boolean(draftBreakSlots.break1.start) || Boolean(draftBreakSlots.lunch.start)) && (
+                                                        <div className="space-y-3">
+                                                            {(sections.length > 0 ? sections : [{ id: "break1" as const, startLabel: "Break Start", endLabel: "Break End" }]).map((s) => {
+                                                                const slot = draftBreakSlots[s.id] || { start: "", end: "" };
+                                                                return (
+                                                                    <div key={s.id} className="grid grid-cols-2 gap-3">
+                                                                        <div className="space-y-1.5">
+                                                                            <Label htmlFor={`review-${s.id}-start`} className="text-xs font-semibold text-gray-600">{s.startLabel}</Label>
+                                                                            <Input
+                                                                                id={`review-${s.id}-start`}
+                                                                                type="time"
+                                                                                value={slot.start}
+                                                                                disabled={!isDraftEditing}
+                                                                                onChange={(e) => handleBreakSlotChange(s.id, "start", e.target.value)}
+                                                                                className="font-mono text-sm h-11 rounded-xl disabled:bg-gray-50 disabled:text-gray-800 disabled:opacity-100"
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1.5">
+                                                                            <Label htmlFor={`review-${s.id}-end`} className="text-xs font-semibold text-gray-600">{s.endLabel}</Label>
+                                                                            <Input
+                                                                                id={`review-${s.id}-end`}
+                                                                                type="time"
+                                                                                value={slot.end}
+                                                                                disabled={!isDraftEditing}
+                                                                                onChange={(e) => handleBreakSlotChange(s.id, "end", e.target.value)}
+                                                                                className="font-mono text-sm h-11 rounded-xl disabled:bg-gray-50 disabled:text-gray-800 disabled:opacity-100"
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Clock Out */}
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="review-clock-out" className="text-xs font-bold text-gray-700">Clock Out</Label>
+                                                        <Input
+                                                            id="review-clock-out"
+                                                            type="time"
+                                                            value={draftClockOut}
+                                                            disabled={!isDraftEditing}
+                                                            onChange={(e) => setDraftClockOut(e.target.value)}
+                                                            className="font-mono text-sm h-11 rounded-xl disabled:bg-gray-50 disabled:text-gray-800 disabled:opacity-100"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
 
                                         <DialogFooter className="pt-3 flex gap-2 sm:justify-end">
-                                            <Button type="button" variant="outline" onClick={() => setIsDraftModeOpen(false)} className="rounded-xl h-10 px-5">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    setIsDraftModeOpen(false);
+                                                    setIsDraftEditing(false);
+                                                }}
+                                                className="rounded-xl h-10 px-5"
+                                            >
                                                 Cancel
                                             </Button>
                                             <Button
                                                 type="button"
+                                                variant="outline"
+                                                onClick={() => setIsDraftEditing((prev) => !prev)}
+                                                className={`rounded-xl h-10 px-6 ${isDraftEditing ? "border-primary text-primary bg-blue-50/60" : ""}`}
+                                            >
+                                                {isDraftEditing ? "Done" : "Edit"}
+                                            </Button>
+                                            <Button
+                                                type="button"
                                                 onClick={handleDraftModeSubmit}
-                                                disabled={draftSubmitting}
+                                                disabled={draftSubmitting || uploadingPhoto}
                                                 className="bg-red-600 text-white hover:bg-red-700 font-semibold rounded-xl h-10 px-6 gap-2"
                                             >
-                                                {draftSubmitting ? (
+                                                {(draftSubmitting || uploadingPhoto) ? (
                                                     <>
                                                         <Loader2 size={16} className="animate-spin" />
-                                                        {gpsStatus === "capturing" ? "Acquiring GPS..." : "Clocking Out..."}
+                                                        {uploadingPhoto
+                                                            ? "Uploading Photo..."
+                                                            : gpsStatus === "capturing"
+                                                            ? "Acquiring GPS..."
+                                                            : "Clocking Out..."}
                                                     </>
                                                 ) : (
                                                     <>
