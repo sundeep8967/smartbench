@@ -691,9 +691,6 @@ export default function TimesheetPanel({
                             <CardTitle className="text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                                 Today&apos;s Timesheet
                             </CardTitle>
-                            <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${STATUS_CONFIG.Active.className}`}>
-                                {STATUS_CONFIG.Active.label}
-                            </span>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">

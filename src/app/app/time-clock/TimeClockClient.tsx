@@ -23,6 +23,7 @@ import Link from "next/link";
 import TimesheetPanel, {
     type TodayTimeEntry,
     type ActiveBooking,
+    DEFAULT_POLICY,
     getBreakSections,
     parseBreaksFromEntry,
     isoTo12h,
@@ -234,14 +235,20 @@ function ElapsedShiftTimer({ clockInTime, label = "Hours This Shift" }: { clockI
         return () => clearInterval(id);
     }, [clockInTime]);
 
-    const format = (s: number) =>
-        `${Math.floor(s / 3600).toString().padStart(2, "0")}:${Math.floor((s % 3600) / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+    const hrsStr = Math.floor(seconds / 3600).toString().padStart(2, "0");
+    const minsStr = Math.floor((seconds % 3600) / 60).toString().padStart(2, "0");
+    const secsStr = (seconds % 60).toString().padStart(2, "0");
 
     return (
         <div className="flex flex-col items-center justify-center text-center">
-            <span className="text-5xl sm:text-6xl font-black font-mono tracking-tight text-gray-950">
-                {format(seconds)}
-            </span>
+            <div className="flex items-baseline justify-center gap-0.5 sm:gap-1">
+                <span className="text-5xl sm:text-6xl font-black font-mono tracking-tight text-gray-950">
+                    {hrsStr}:{minsStr}
+                </span>
+                <span className="text-2xl sm:text-3xl font-black font-mono text-gray-950">
+                    :{secsStr}
+                </span>
+            </div>
             <span className="text-xs font-semibold text-gray-600 mt-2 tracking-wide">
                 {label}
             </span>
@@ -1016,6 +1023,33 @@ export default function TimeClockClient({
         return hasCompletedAllRequired;
     }, [effectiveScheduledShiftHours, breakPolicy, effectiveTodayEntry]);
 
+    const currentBreakDurationMins = useMemo(() => {
+        if (!optimisticActiveShift?.break_start) return null;
+        const policy = breakPolicy || DEFAULT_POLICY;
+        const requiredSections = getBreakSections(effectiveScheduledShiftHours, policy);
+        const parsed = parseBreaksFromEntry(optimisticActiveShift as TodayTimeEntry);
+
+        const activeSlotId =
+            parsed.break1.start && !parsed.break1.end
+                ? "break1"
+                : parsed.lunch.start && !parsed.lunch.end
+                ? "lunch"
+                : parsed.break2.start && !parsed.break2.end
+                ? "break2"
+                : null;
+
+        if (activeSlotId) {
+            const matchedSection = requiredSections.find((s) => s.id === activeSlotId);
+            if (matchedSection?.durationMins) {
+                return matchedSection.durationMins;
+            }
+            return activeSlotId === "lunch"
+                ? policy.lunch_duration_minutes
+                : policy.break_duration_minutes;
+        }
+        return policy.break_duration_minutes;
+    }, [optimisticActiveShift, effectiveScheduledShiftHours, breakPolicy]);
+
     // ─── Action Handler ───────────────────────────────────────────────────────
 
     const handleAction = async (
@@ -1694,7 +1728,11 @@ export default function TimeClockClient({
                                     </div>
                                     <div className="px-3 py-1 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold rounded-full flex items-center border border-emerald-200 shadow-2xs">
                                         <span className="h-2 w-2 bg-emerald-500 rounded-full mr-1.5 animate-pulse" />
-                                        {optimisticActiveShift.break_start ? "On Break" : optimisticActiveShift.travel_start ? "Traveling" : "Clocked In"}
+                                        {optimisticActiveShift.break_start
+                                            ? `On Break - ${currentBreakDurationMins ?? DEFAULT_POLICY.break_duration_minutes}m`
+                                            : optimisticActiveShift.travel_start
+                                            ? "Traveling"
+                                            : "Clocked In"}
                                     </div>
                                 </div>
 

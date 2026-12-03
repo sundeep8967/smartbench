@@ -657,7 +657,11 @@ describe('TimeClockClient', () => {
 
         // Timesheet on right and Today's Shift below
         expect(screen.getByText(/today's timesheet/i)).toBeInTheDocument();
+        expect(screen.queryByText(/shift in progress/i)).not.toBeInTheDocument();
         expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
+        const elapsedMain = screen.getByText('00:01');
+        expect(elapsedMain.nextElementSibling?.textContent).toMatch(/^:\d{2}$/);
+        expect(elapsedMain.nextElementSibling).toHaveClass('text-2xl');
     });
 
     it('should render STATE E (WORKER - ACTIVE SHIFT - DURING BREAK): Timer with "Current Break", End Break button, On Break badge, and formatted Break Start in timesheet', () => {
@@ -693,17 +697,58 @@ describe('TimeClockClient', () => {
         );
 
         // Status Badge & Timer
-        expect(screen.getByText(/on break/i)).toBeInTheDocument();
+        expect(screen.getByText('On Break - 15m')).toBeInTheDocument();
         expect(screen.getByText(/current break/i)).toBeInTheDocument();
+        const breakMain = screen.getByText('00:00');
+        expect(breakMain.nextElementSibling?.textContent).toMatch(/^:\d{2}$/);
+        expect(breakMain.nextElementSibling).toHaveClass('text-2xl');
 
         // Solid End Break button
         expect(screen.getByRole('button', { name: /end break/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /start travel/i })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /end shift early/i })).toBeInTheDocument();
 
-        // Timesheet Break Start is populated
+        // Timesheet Break Start is populated without Shift In Progress badge
+        expect(screen.queryByText(/shift in progress/i)).not.toBeInTheDocument();
         expect(screen.getAllByText(/break start/i)[0]).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /take break/i })).not.toBeInTheDocument();
+    });
+
+    it('should show scheduled Lunch duration ("On Break - 30m") when first break is completed and worker is on second break', () => {
+        const breakStartTime = new Date(Date.now() - 20 * 1000).toISOString();
+        const activeShiftOnLunch: any = {
+            id: 'shift-lunch',
+            clock_in: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
+            clock_out: null,
+            break_start: breakStartTime,
+            break_end: null,
+            total_break_minutes: 15,
+            travel_start: null,
+            travel_duration_minutes: 0,
+            status: 'Active',
+            notes: '[BREAKS_JSON:[{"start":"2026-11-08T10:00:00.000Z","end":"2026-11-08T10:15:00.000Z","duration_minutes":15}]]',
+            project: { id: 'p1', name: 'Wegier Kitchen' },
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShiftOnLunch}
+                recentShifts={[]}
+                activeBooking={{ ...mockBooking, supervisor_on_site: true } as any}
+                todayTimeEntry={activeShiftOnLunch}
+                breakPolicy={{
+                    break_required_after_hours: 4,
+                    break_duration_minutes: 15,
+                    break_is_paid: true,
+                    lunch_required_after_hours: 6,
+                    lunch_duration_minutes: 30,
+                    lunch_is_paid: false,
+                }}
+            />
+        );
+
+        expect(screen.getByText('On Break - 30m')).toBeInTheDocument();
+        expect(screen.getByText('Supervisor On Site')).toBeInTheDocument();
     });
 
     it('should render STATE F (WORKER - ACTIVE SHIFT - WITH CLOCK OUT button): Solid red Clock Out button when required breaks completed', () => {
