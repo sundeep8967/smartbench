@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { formatCancellationTier } from "@/lib/utils/cancellation-tiers";
 import { calculateDistance, getZipCoordinates } from "@/lib/services/zip-codes";
 import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 
@@ -216,10 +217,10 @@ export async function GET(request: NextRequest) {
             }
         });
 
-        // Fetch worker availability (Legal.md §2, available_dates for calendar display)
+        // Fetch worker availability (Legal.md §2, available_dates for calendar display + per-worker listing overrides)
         const { data: availabilityRecords } = await supabase
             .from('worker_availability')
-            .select('worker_id, available_dates, blocked_dates, start_date, end_date')
+            .select('worker_id, available_dates, blocked_dates, start_date, end_date, minimum_shift_length_hours, trial_policy, no_show_fee_hours, cancellation_tier_id')
             .in('worker_id', employeeIds)
             .eq('is_active', true);
 
@@ -228,20 +229,87 @@ export async function GET(request: NextRequest) {
             availabilityMap.set(av.worker_id, av);
         });
 
-        // Map for frontend consistency
-        const responseData = cartItems.map(item => ({
-            ...item,
-            employee_id: item.worker_id,
-            employee_profile: item.employee_profile,
-            employee_roles: workerRolesMap.get(item.worker_id) || [],
-            worker_availability: availabilityMap.get(item.worker_id) || null,
-            lender_company: lenderCompanyMap.get(item.worker_id) || null,
-            certifications: certsMap.get(item.worker_id) || [],
-            employee_user: {
-                full_name: namesMap.get(item.worker_id) || null,
-                avatar_url: avatarsMap.get(item.worker_id) || null,
+        // Fetch real cancellation_tiers rows for all company defaults + worker overrides
+        const tierIds = [...new Set([
+            ...(lenderMembers || []).map((lm: any) => lm.companies?.cancellation_tier_id).filter(Boolean),
+            ...(availabilityRecords || []).map((av: any) => av.cancellation_tier_id).filter(Boolean),
+        ])];
+        const tierMap = new Map<string, any>();
+        if (tierIds.length > 0) {
+            const { data: tiersData } = await (adminSupabase as any)
+                .from('cancellation_tiers')
+                .select('*')
+                .in('id', tierIds);
+            for (const t of tiersData || []) {
+                tierMap.set(t.id, formatCancellationTier(t));
             }
-        }));
+        }
+
+        // Compute real per-worker total_bookings and total_shifts
+        const workerStatsMap = new Map<string, { total_bookings: number; total_shifts: number }>();
+        if (employeeIds.length > 0) {
+            const [{ data: workerBookings }, { data: workerEntries }] = await Promise.all([
+                (adminSupabase.from('bookings') as any)
+                    .select('id, worker_id')
+                    .in('worker_id', employeeIds)
+                    .neq('status', 'Cancelled'),
+                (adminSupabase.from('time_entries') as any)
+                    .select('id, user_id')
+                    .in('user_id', employeeIds)
+                    .not('clock_out', 'is', null),
+            ]);
+
+            for (const b of workerBookings || []) {
+                const cur = workerStatsMap.get(b.worker_id) || { total_bookings: 0, total_shifts: 0 };
+                cur.total_bookings += 1;
+                workerStatsMap.set(b.worker_id, cur);
+            }
+            for (const te of workerEntries || []) {
+                const cur = workerStatsMap.get(te.user_id) || { total_bookings: 0, total_shifts: 0 };
+                cur.total_shifts += 1;
+                workerStatsMap.set(te.user_id, cur);
+            }
+        }
+
+        // Map for frontend consistency
+        const responseData = cartItems.map(item => {
+            const wStats = workerStatsMap.get(item.worker_id) || { total_bookings: 0, total_shifts: 0 };
+            const avail = availabilityMap.get(item.worker_id) || null;
+            const baseLender = lenderCompanyMap.get(item.worker_id) || null;
+            const effectiveTierId = avail?.cancellation_tier_id || baseLender?.cancellation_tier_id || null;
+            const tier = effectiveTierId ? tierMap.get(effectiveTierId) : null;
+            const resolvedLender = baseLender ? {
+                ...baseLender,
+                cancellation_tier_id: effectiveTierId,
+                cancellation_tier_name: tier?.name || baseLender.cancellation_tier_name || null,
+                min_notice_hours: tier?.min_notice_hours ?? baseLender.min_notice_hours ?? null,
+                cancellation_schedule: tier ? [
+                    { label: "> 72h", pct: Number(tier.fee_percent_gt_72h ?? 0) },
+                    { label: "48 – 72h", pct: Number(tier.fee_percent_48_72h ?? 0) },
+                    { label: "24 – 48h", pct: Number(tier.fee_percent_24_48h ?? 0) },
+                    { label: "12 – 24h", pct: Number(tier.fee_percent_12_24h ?? 0) },
+                    { label: "< 12h", pct: Number(tier.fee_percent_lt_12h ?? 0) },
+                ] : null,
+            } : null;
+
+            return {
+                ...item,
+                employee_id: item.worker_id,
+                employee_profile: {
+                    ...(item.employee_profile || {}),
+                    total_bookings: wStats.total_bookings,
+                    total_shifts: wStats.total_shifts,
+                },
+                employee_roles: workerRolesMap.get(item.worker_id) || [],
+                worker_availability: avail,
+                lender_company: resolvedLender,
+                certifications: certsMap.get(item.worker_id) || [],
+                employee_user: {
+                    full_name: namesMap.get(item.worker_id) || null,
+                    avatar_url: avatarsMap.get(item.worker_id) || null,
+                }
+            };
+        });
 
         return NextResponse.json(responseData);
     }

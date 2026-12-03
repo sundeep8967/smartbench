@@ -169,7 +169,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {licenses.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "State & Municipal License";
-                                                        const docUrl = c.document_url || "/sample-license.pdf";
+                                                        const docUrl = c.document_url || null;
                                                         const expText = c.does_not_expire
                                                             ? "Perpetual / Does not expire"
                                                             : (c.expiration_date ? formatDate(c.expiration_date) : "On File");
@@ -221,7 +221,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {tradeCerts.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Trade Certification";
-                                                        const docUrl = c.document_url || "/sample-cert.pdf";
+                                                        const docUrl = c.document_url || null;
                                                         const expText = c.does_not_expire
                                                             ? "Lifetime / Does not expire"
                                                             : (c.expiration_date ? formatDate(c.expiration_date) : "On File");
@@ -273,7 +273,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {trainingCerts.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Training Certificate";
-                                                        const docUrl = c.document_url || (name.toLowerCase().includes("osha") ? "/sample-osha.pdf" : "/sample-cert.pdf");
+                                                        const docUrl = c.document_url || null;
 
                                                         return (
                                                             <div
@@ -322,7 +322,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {equipmentItems.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Equipment Experience";
-                                                        const docUrl = c.document_url || "/sample-lift.pdf";
+                                                        const docUrl = c.document_url || null;
 
                                                         return (
                                                             <div
@@ -370,7 +370,7 @@ export function CheckoutStep3Credentials({
                                                 <div className="space-y-2">
                                                     {designations.map((c: any, cIdx: number) => {
                                                         const name = c.name || c.custom_name || c.system_certifications?.name || "Employer Designation";
-                                                        const docUrl = c.document_url || "/sample-designation.pdf";
+                                                        const docUrl = c.document_url || null;
 
                                                         return (
                                                             <div
