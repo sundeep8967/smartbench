@@ -174,7 +174,7 @@ export function CheckoutOrderSummary({
             <Card className="border border-card-border bg-white rounded-2xl shadow-sm p-5 sm:p-6">
                 <div className="flex flex-col gap-4">
                     {/* Header */}
-                    <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
                         <h3 className="font-extrabold text-sm uppercase tracking-wider text-gray-900">
                             ORDER SUMMARY
                         </h3>
@@ -259,23 +259,23 @@ export function CheckoutOrderSummary({
 
                     {/* Combined Labor Subtotal & Payment Processing Breakdown */}
                     <div className="pt-3 border-t border-gray-100 space-y-2">
-                        <div className="flex items-center justify-between text-xs text-gray-700 font-medium">
-                            <span>Combined Labor Subtotal</span>
-                            <span className="font-bold text-gray-900">
+                        <div className="flex items-center justify-between gap-2 text-xs text-gray-700 font-medium">
+                            <span className="min-w-0 leading-snug">Combined Labor Subtotal</span>
+                            <span className="font-bold text-gray-900 shrink-0 tabular-nums">
                                 {formatCurrency(combinedLaborSubtotal)}
                             </span>
                         </div>
-                        <div className="flex items-center justify-between text-xs text-gray-700 font-medium">
-                            <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-between gap-2 text-xs text-gray-700 font-medium">
+                            <span className="min-w-0 leading-snug">
                                 <span>Payment Processing</span>
                                 <span
                                     title="Standard payment processing and card network fee (3%)"
-                                    className="inline-flex items-center justify-center text-gray-400 hover:text-gray-600 cursor-help"
+                                    className="inline-flex items-center justify-center text-gray-400 hover:text-gray-600 cursor-help align-middle ml-1"
                                 >
                                     <Info size={13} className="shrink-0" />
                                 </span>
-                            </div>
-                            <span className="font-bold text-gray-900">
+                            </span>
+                            <span className="font-bold text-gray-900 shrink-0 tabular-nums">
                                 {formatCurrency(paymentProcessingFee)}
                             </span>
                         </div>
@@ -283,11 +283,11 @@ export function CheckoutOrderSummary({
 
                     {/* TOTAL PRE-AUTHORIZATION */}
                     <div className="pt-3 border-t border-gray-200">
-                        <div className="flex items-baseline justify-between">
-                            <span className="text-xs font-black uppercase tracking-wider text-gray-900">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                            <span className="min-w-0 text-xs font-black uppercase tracking-wider text-gray-900 leading-snug">
                                 TOTAL PRE-AUTHORIZATION
                             </span>
-                            <span className="text-xl sm:text-2xl font-black text-[#1e3a8a]">
+                            <span className="ml-auto shrink-0 text-lg sm:text-xl lg:text-lg xl:text-2xl font-black text-[#1e3a8a] tabular-nums">
                                 {formatCurrency(totalPreAuth)}
                             </span>
                         </div>
