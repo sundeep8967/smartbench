@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { cascadeDeleteBookings } from "@/lib/admin/cascade-delete-bookings";
 
 // GET /api/admin/users
 // Needs service role key to access auth.users + public.users
@@ -399,57 +400,6 @@ export async function DELETE(request: NextRequest) {
             }
         }
 
-        // Helper to cascade delete bookings and all child tables
-        const cascadeDeleteBookings = async (targetBookingIds: string[]) => {
-            if (!targetBookingIds || targetBookingIds.length === 0) return;
-
-            // Optional Stripe cancellation for pending holds
-            if (process.env.STRIPE_SECRET_KEY) {
-                try {
-                    const { stripe } = await import("@/lib/stripe");
-                    const { data: pBookings } = await supabaseServer
-                        .from('bookings')
-                        .select('stripe_payment_intent_id, status')
-                        .in('id', targetBookingIds);
-
-                    for (const pb of (pBookings || [])) {
-                        if (pb.stripe_payment_intent_id && ['Pending', 'pending'].includes(pb.status)) {
-                            await stripe.paymentIntents.cancel(pb.stripe_payment_intent_id).catch(() => {});
-                        }
-                    }
-                } catch (stripeErr) {
-                    console.warn("[DELETE /api/admin/users] Stripe release error (non-fatal):", stripeErr);
-                }
-            }
-
-            // 1. Time entries & disputes
-            const { data: timeEntries } = await supabaseServer
-                .from('time_entries')
-                .select('id')
-                .in('booking_id', targetBookingIds);
-            const teIds = (timeEntries || []).map(t => t.id);
-            if (teIds.length > 0) {
-                await supabaseServer.from('dispute_messages').delete().in('time_entry_id', teIds);
-                await supabaseServer.from('time_entries').delete().in('id', teIds);
-            }
-
-            // 2. Booking child dependencies
-            await Promise.all([
-                supabaseServer.from('user_agreements').delete().in('booking_id', targetBookingIds),
-                supabaseServer.from('incident_reports').delete().in('booking_id', targetBookingIds),
-                supabaseServer.from('account_health_ledger').delete().in('booking_id', targetBookingIds),
-                supabaseServer.from('overtime_requests').delete().in('booking_id', targetBookingIds),
-                supabaseServer.from('booking_shifts').delete().in('booking_id', targetBookingIds)
-            ]);
-
-            // 3. Delete the bookings themselves
-            const { error: delBookingsErr } = await supabaseServer.from('bookings').delete().in('id', targetBookingIds);
-            if (delBookingsErr) {
-                console.error("[DELETE /api/admin/users] Error deleting bookings:", delBookingsErr);
-                throw new Error(`Failed to cascade delete bookings: ${delBookingsErr.message}`);
-            }
-        };
-
         // 4. If the user is the sole member of any companies, purge those companies and their related data
         for (const cid of soleCompanyIds) {
             // Find bookings belonging to this company
@@ -458,7 +408,7 @@ export async function DELETE(request: NextRequest) {
                 .select('id')
                 .or(`borrower_company_id.eq.${cid},lender_company_id.eq.${cid}`);
             const compBookingIds = (compBookings || []).map(b => b.id);
-            await cascadeDeleteBookings(compBookingIds);
+            await cascadeDeleteBookings(supabaseServer, compBookingIds, "[DELETE /api/admin/users]");
 
             await Promise.all([
                 supabaseServer.from('dispute_messages').delete().eq('sender_company_id', cid),
@@ -500,7 +450,7 @@ export async function DELETE(request: NextRequest) {
             .select('id')
             .eq('worker_id', userId);
         const userBookingIds = (userBookings || []).map(b => b.id);
-        await cascadeDeleteBookings(userBookingIds);
+        await cascadeDeleteBookings(supabaseServer, userBookingIds, "[DELETE /api/admin/users]");
 
         // 6. Purge direct time entries, dispute messages, and system settings references
         // Note: time_entries has foreign keys: user_id -> auth.users(id), verified_by -> auth.users(id)

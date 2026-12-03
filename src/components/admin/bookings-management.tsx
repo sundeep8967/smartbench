@@ -6,7 +6,11 @@ import { fetcher } from "@/lib/swr-fetcher";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Search, X, ChevronUp, ChevronDown, ChevronsUpDown, Building2, User } from "lucide-react";
+import { Loader2, Search, X, ChevronUp, ChevronDown, ChevronsUpDown, Building2, User, Trash2 } from "lucide-react";
+import {
+    DeleteBookingsDialog,
+    type DeleteBookingModalTarget,
+} from "@/components/admin/delete-bookings-dialog";
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -75,7 +79,15 @@ type SortDir = "asc" | "desc";
 
 // ─── Booking detail modal ─────────────────────────────────────────────────────
 
-function BookingDetailModal({ booking, onClose }: { booking: any; onClose: () => void }) {
+function BookingDetailModal({
+    booking,
+    onClose,
+    onDelete,
+}: {
+    booking: any;
+    onClose: () => void;
+    onDelete: (b: any) => void;
+}) {
     if (!booking) return null;
     const rows = [
         { label: "Booking ID", value: <span className="font-mono text-xs text-primary">{booking.id}</span> },
@@ -146,7 +158,16 @@ function BookingDetailModal({ booking, onClose }: { booking: any; onClose: () =>
                     </div>
                 </div>
 
-                <DialogFooter>
+                <DialogFooter className="gap-2 sm:justify-between">
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => onDelete(booking)}
+                    >
+                        <Trash2 size={14} /> Delete Booking
+                    </Button>
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
             </DialogContent>
@@ -156,7 +177,15 @@ function BookingDetailModal({ booking, onClose }: { booking: any; onClose: () =>
 
 // ─── Worker detail modal ──────────────────────────────────────────────────────
 
-function WorkerModal({ worker, onClose }: { worker: any; onClose: () => void }) {
+function WorkerModal({
+    worker,
+    onClose,
+    onDeleteBookings,
+}: {
+    worker: any;
+    onClose: () => void;
+    onDeleteBookings: (w: any) => void;
+}) {
     if (!worker) return null;
     return (
         <Dialog open={true} onOpenChange={open => !open && onClose()}>
@@ -187,7 +216,18 @@ function WorkerModal({ worker, onClose }: { worker: any; onClose: () => void }) 
                         <p className="font-mono text-xs text-primary">{worker.id}</p>
                     </div>
                 </div>
-                <DialogFooter><Button variant="outline" onClick={onClose}>Close</Button></DialogFooter>
+                <DialogFooter className="gap-2 sm:justify-between">
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => onDeleteBookings(worker)}
+                    >
+                        <Trash2 size={14} /> Delete Worker Bookings
+                    </Button>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );
@@ -195,7 +235,15 @@ function WorkerModal({ worker, onClose }: { worker: any; onClose: () => void }) 
 
 // ─── Company detail modal ─────────────────────────────────────────────────────
 
-function CompanyModal({ company, onClose }: { company: any; onClose: () => void }) {
+function CompanyModal({
+    company,
+    onClose,
+    onDeleteBookings,
+}: {
+    company: any;
+    onClose: () => void;
+    onDeleteBookings: (c: any) => void;
+}) {
     if (!company) return null;
     return (
         <Dialog open={true} onOpenChange={open => !open && onClose()}>
@@ -220,7 +268,18 @@ function CompanyModal({ company, onClose }: { company: any; onClose: () => void 
                         </div>
                     ))}
                 </div>
-                <DialogFooter><Button variant="outline" onClick={onClose}>Close</Button></DialogFooter>
+                <DialogFooter className="gap-2 sm:justify-between">
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => onDeleteBookings(company)}
+                    >
+                        <Trash2 size={14} /> Delete Company Bookings
+                    </Button>
+                    <Button variant="outline" onClick={onClose}>Close</Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     );
@@ -229,7 +288,7 @@ function CompanyModal({ company, onClose }: { company: any; onClose: () => void 
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function BookingsManagement() {
-    const { data, isLoading } = useSWR("/api/admin/bookings-list", fetcher);
+    const { data, isLoading, mutate } = useSWR("/api/admin/bookings-list", fetcher);
     const bookings: any[] = data?.bookings || [];
 
     const [search, setSearch] = useState("");
@@ -243,6 +302,7 @@ export function BookingsManagement() {
     const [bookingDetail, setBookingDetail] = useState<any>(null);
     const [workerModal, setWorkerModal] = useState<any>(null);
     const [companyModal, setCompanyModal] = useState<any>(null);
+    const [deleteTarget, setDeleteTarget] = useState<DeleteBookingModalTarget | null>(null);
 
     function toggleSort(field: SortField) {
         if (sortField === field) {
@@ -358,7 +418,29 @@ export function BookingsManagement() {
                     </Button>
                 )}
 
-                <span className="ml-auto text-xs text-text-tertiary">{total} bookings</span>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-text-tertiary mr-1">{total} bookings</span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs gap-1.5 text-red-700 border-red-200 hover:bg-red-50"
+                        disabled={bookings.length === 0}
+                        onClick={() => setDeleteTarget({ scope: "worker" })}
+                    >
+                        <Trash2 size={13} /> Delete User / Company Bookings
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="h-8 text-xs gap-1.5"
+                        disabled={bookings.length === 0}
+                        onClick={() => setDeleteTarget({ scope: "all" })}
+                    >
+                        <Trash2 size={13} /> Delete All Bookings
+                    </Button>
+                </div>
             </div>
 
             {/* ── Table ── */}
@@ -384,6 +466,7 @@ export function BookingsManagement() {
                                 </th>
                                 <th className="px-5 py-3 text-right">FEE'S</th>
                                 <th className="px-5 py-3 text-right">PAYOUTS</th>
+                                <th className="px-5 py-3 text-right">ACTIONS</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
@@ -478,11 +561,25 @@ export function BookingsManagement() {
                                     <td className="px-5 py-3.5 text-right">
                                         <span className="text-xs font-semibold text-blue-700">{fmtMoney(b.worker_payout_amount)}</span>
                                     </td>
+
+                                    {/* ACTIONS */}
+                                    <td className="px-5 py-3.5 text-right">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                            title="Delete booking and associated data"
+                                            onClick={() => setDeleteTarget({ scope: "single", booking: b })}
+                                        >
+                                            <Trash2 size={14} />
+                                        </Button>
+                                    </td>
                                 </tr>
                             ))}
                             {processed.length === 0 && (
                                 <tr>
-                                    <td colSpan={11} className="py-12 text-center text-text-secondary text-sm">
+                                    <td colSpan={12} className="py-12 text-center text-text-secondary text-sm">
                                         No bookings match your filters.
                                     </td>
                                 </tr>
@@ -507,9 +604,53 @@ export function BookingsManagement() {
             </Card>
 
             {/* ── Modals ── */}
-            {bookingDetail && <BookingDetailModal booking={bookingDetail} onClose={() => setBookingDetail(null)} />}
-            {workerModal && <WorkerModal worker={workerModal} onClose={() => setWorkerModal(null)} />}
-            {companyModal && <CompanyModal company={companyModal} onClose={() => setCompanyModal(null)} />}
+            {bookingDetail && (
+                <BookingDetailModal
+                    booking={bookingDetail}
+                    onClose={() => setBookingDetail(null)}
+                    onDelete={(b) => {
+                        setBookingDetail(null);
+                        setDeleteTarget({ scope: "single", booking: b });
+                    }}
+                />
+            )}
+            {workerModal && (
+                <WorkerModal
+                    worker={workerModal}
+                    onClose={() => setWorkerModal(null)}
+                    onDeleteBookings={(w) => {
+                        setWorkerModal(null);
+                        setDeleteTarget({
+                            scope: "worker",
+                            userId: w.id,
+                            userName: w.full_name,
+                            email: w.email,
+                        });
+                    }}
+                />
+            )}
+            {companyModal && (
+                <CompanyModal
+                    company={companyModal}
+                    onClose={() => setCompanyModal(null)}
+                    onDeleteBookings={(c) => {
+                        setCompanyModal(null);
+                        setDeleteTarget({
+                            scope: "company",
+                            companyId: c.id,
+                            companyName: c.name,
+                        });
+                    }}
+                />
+            )}
+            <DeleteBookingsDialog
+                target={deleteTarget}
+                bookings={bookings}
+                onClose={() => setDeleteTarget(null)}
+                onDeleted={async () => {
+                    await mutate();
+                }}
+            />
         </div>
     );
 }
