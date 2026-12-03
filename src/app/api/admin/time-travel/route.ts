@@ -337,6 +337,27 @@ export async function POST(req: NextRequest) {
                     if (te.auto_approval_at) {
                         teUpdates.auto_approval_at = new Date(new Date(te.auto_approval_at).getTime() - shiftMs).toISOString();
                     }
+                    if (typeof te.notes === "string" && te.notes.includes("[BREAKS_JSON:")) {
+                        const match = te.notes.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
+                        if (match?.[1]) {
+                            try {
+                                const parsedBreaks = JSON.parse(match[1]);
+                                if (Array.isArray(parsedBreaks)) {
+                                    const shiftedBreaks = parsedBreaks.map((brk: any) => ({
+                                        ...brk,
+                                        ...(brk?.start ? { start: new Date(new Date(brk.start).getTime() - shiftMs).toISOString() } : {}),
+                                        ...(brk?.end ? { end: new Date(new Date(brk.end).getTime() - shiftMs).toISOString() } : {}),
+                                    }));
+                                    teUpdates.notes = te.notes.replace(
+                                        match[0],
+                                        `[BREAKS_JSON:${JSON.stringify(shiftedBreaks)}]`
+                                    );
+                                }
+                            } catch {
+                                // Leave notes untouched if malformed
+                            }
+                        }
+                    }
                     if (Object.keys(teUpdates).length > 0) {
                         await adminDb.from("time_entries").update(teUpdates).eq("id", te.id);
                     }

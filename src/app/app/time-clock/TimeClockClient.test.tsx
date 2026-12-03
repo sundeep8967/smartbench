@@ -1190,4 +1190,83 @@ describe('TimeClockClient', () => {
         // Must NOT prompt or collect GPS a second time when auto-clocking in after "I'm Here"
         expect(getCurrentPositionMock).not.toHaveBeenCalled();
     });
+
+    it('should NOT fire auto-clock-in while clocking out after "I\'m Here" + Early Start', async () => {
+        const now = new Date();
+        const twoMinAgo = new Date(now.getTime() - 2 * 60 * 1000);
+        const fourHrsLater = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const startStr = `${pad(twoMinAgo.getHours())}:${pad(twoMinAgo.getMinutes())}:00`;
+        const endStr = `${pad(fourHrsLater.getHours())}:${pad(fourHrsLater.getMinutes())}:00`;
+
+        Object.defineProperty(navigator, 'geolocation', {
+            value: {
+                getCurrentPosition: vi.fn((cb) =>
+                    cb({ coords: { latitude: 44.69, longitude: -93.2, accuracy: 10 } })
+                ),
+            },
+            configurable: true,
+        });
+
+        let resolveClockOut: any;
+        (timeClockAction as any).mockImplementation((action: string) => {
+            if (action === 'clock_out') {
+                return new Promise((res) => { resolveClockOut = res; });
+            }
+            return Promise.resolve(null);
+        });
+
+        const activeShiftAfterBreak: any = {
+            ...mockActiveShift,
+            clock_in: new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString(),
+            break_end: new Date(now.getTime() - 20 * 60 * 1000).toISOString(),
+            total_break_minutes: 15,
+        };
+
+        render(
+            <TimeClockClient
+                initialActiveShift={activeShiftAfterBreak}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: startStr,
+                    shift_end_time: endStr,
+                    worker_checked_in: true,
+                    worker_checked_in_at: twoMinAgo.toISOString(),
+                } as any}
+                todayTimeEntry={activeShiftAfterBreak}
+                breakPolicy={null}
+            />
+        );
+
+        // Open Confirm & Clock Out modal and click Confirm & Clock Out
+        fireEvent.click(screen.getByRole('button', { name: /clock out/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /confirm & clock out/i }));
+
+        //Simulate photo upload change on clock-out input
+        const fileInputs = document.querySelectorAll('input[type="file"]');
+        const clockOutInput = fileInputs[fileInputs.length - 1] as HTMLInputElement;
+        const fakeFile = new File(['img'], 'clockout.jpg', { type: 'image/jpeg' });
+        fireEvent.change(clockOutInput, { target: { files: [fakeFile] } });
+
+        await waitFor(() => {
+            expect(timeClockAction).toHaveBeenCalledWith(
+                'clock_out',
+                expect.anything(),
+                'shift-1',
+                expect.anything(),
+                expect.anything(),
+                expect.anything()
+            );
+        });
+
+        if (resolveClockOut) resolveClockOut(null);
+
+        // Verify clock_in was NEVER triggered during or after clock_out
+        const clockInCalls = (timeClockAction as any).mock.calls.filter((c: any[]) => c[0] === 'clock_in');
+        expect(clockInCalls).toHaveLength(0);
+    });
 });
