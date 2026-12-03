@@ -216,9 +216,9 @@ export function ListEmployeeDialog({
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className={activeTab === "availability" ? "sm:max-w-[700px] p-0 overflow-hidden bg-white" : "sm:max-w-[480px] p-0 overflow-hidden bg-white"}>
-                <form onSubmit={handleList}>
-                    <DialogHeader className="px-6 pt-5 pb-0">
+            <DialogContent className={activeTab === "availability" ? "sm:max-w-[700px] flex flex-col max-h-[85vh] p-0 overflow-hidden bg-white gap-0" : "sm:max-w-[480px] flex flex-col max-h-[85vh] p-0 overflow-hidden bg-white gap-0"}>
+                <form onSubmit={handleList} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <DialogHeader className="px-6 pt-5 pb-0 shrink-0">
                         <DialogTitle className="text-lg font-bold text-gray-900">List Employee on Marketplace</DialogTitle>
                         <DialogDescription className="sr-only">
                             Review company defaults and availability for {employeeName}.
@@ -226,7 +226,7 @@ export function ListEmployeeDialog({
                     </DialogHeader>
 
                     {/* Tabs */}
-                    <div className="flex border-b border-gray-200 px-6 mt-4 gap-6">
+                    <div className="flex border-b border-gray-200 px-6 mt-4 gap-6 shrink-0">
                         <button
                             type="button"
                             onClick={() => handleTabSwitch("defaults")}
@@ -257,7 +257,7 @@ export function ListEmployeeDialog({
                     </div>
 
                     {activeTab === "defaults" ? (
-                        <div className="px-6 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
+                        <div className="px-6 py-4 space-y-4 flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full">
                             {/* Employee Summary Card */}
                             <div className="bg-slate-50/80 p-4 rounded-xl border border-gray-100 space-y-2 text-sm">
                                 <div className="flex justify-between items-center">
@@ -487,7 +487,7 @@ export function ListEmployeeDialog({
                             )}
                         </div>
                     ) : (
-                        <div className="p-0 bg-white max-h-[65vh] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full">
+                        <div className="p-0 bg-white flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full">
                             <WorkerAvailabilityCalendar
                                 workerId={employeeId}
                                 borderless
@@ -496,7 +496,7 @@ export function ListEmployeeDialog({
                         </div>
                     )}
 
-                    <DialogFooter className="px-6 py-4 border-t border-gray-100 bg-gray-50/40 sm:justify-center gap-3">
+                    <DialogFooter className="px-6 py-4 border-t border-gray-100 bg-gray-50/40 sm:justify-center gap-3 shrink-0">
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             <X className="mr-1.5 h-4 w-4" /> Cancel
                         </Button>
