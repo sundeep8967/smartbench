@@ -772,13 +772,6 @@ export default function TimesheetPanel({
                                 </span>
                             )}
                         </div>
-
-                        {timeEntry.status === "Verified" && (
-                            <div className="flex items-center gap-2 mt-2 text-xs text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
-                                <CheckCircle2 size={12} className="flex-shrink-0" />
-                                Verified by supervisor — no further edits allowed.
-                            </div>
-                        )}
                     </CardHeader>
 
                     <CardContent className="space-y-4">

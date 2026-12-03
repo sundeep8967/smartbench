@@ -93,8 +93,7 @@ export default async function TimeClockPage({
             .order('clock_in', { ascending: false })
             .limit(10),
 
-        // Find today's active/confirmed booking for this worker.
-        // Queries across the 24-hour local/UTC active date range to capture shifts when UTC rolls over in the evening
+        // Find candidate active/confirmed bookings for this worker across the 24h local/UTC window.
         supabase
             .from('bookings')
             .select(`
@@ -108,14 +107,49 @@ export default async function TimeClockPage({
             .lte('start_date', queryMaxDate)
             .gte('end_date', queryMinDate)
             .order('start_date', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
+            .limit(5),
     ]);
+
+    const parseTzOffsetMins = (date: Date, tz: string) => {
+        try {
+            const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+            const tzDate = new Date(date.toLocaleString('en-US', { timeZone: tz }));
+            return (tzDate.getTime() - utcDate.getTime()) / 60000;
+        } catch {
+            return 0;
+        }
+    };
+
+    const getBookingPostShiftCloseMs = (b: any): number | null => {
+        if (!b?.shift_start_time || !b?.shift_end_time) return null;
+        const [sh, sm] = String(b.shift_start_time).split(':').map(Number);
+        const [eh, em] = String(b.shift_end_time).split(':').map(Number);
+        if (isNaN(sh) || isNaN(eh)) return null;
+        const targetDateStr = (todayStr >= b.start_date && todayStr <= b.end_date)
+            ? todayStr
+            : (b.end_date || b.start_date);
+        const [y, m, d] = String(targetDateStr).split('-').map(Number);
+        const offsetMins = parseTzOffsetMins(now, companyTimezone);
+        let closeUtcMs = Date.UTC(y, m - 1, d, eh, em || 0, 0) - (offsetMins * 60000);
+        if (eh * 60 + (em || 0) <= sh * 60 + (sm || 0)) {
+            closeUtcMs += 24 * 60 * 60 * 1000;
+        }
+        return closeUtcMs + 4 * 60 * 60 * 1000;
+    };
+
+    const candidateBookings = (bookingRes.data as any[]) || [];
+    const activeLinkedId = activeShiftRes.data?.booking_id;
+    const selectedBooking = candidateBookings.find((b) => {
+        if (activeLinkedId && b.id === activeLinkedId) return true;
+        if (b.end_date && b.end_date > todayStr) return true;
+        const closeMs = getBookingPostShiftCloseMs(b);
+        return closeMs === null || now.getTime() <= closeMs;
+    }) || candidateBookings[0] || null;
 
     // Fallback: if no booking found for today BUT the worker has an active time_entry
     // linked to a booking (e.g. shift started on a previous date), fetch that booking
     // so the worker can still clock out.
-    let resolvedBookingRes = bookingRes;
+    let resolvedBookingRes = { data: selectedBooking, error: bookingRes.error } as any;
     let effectiveActiveShift = activeShiftRes.data;
 
     if (activeShiftRes.data?.booking_id) {
@@ -222,14 +256,31 @@ export default async function TimeClockPage({
         ]);
 
         const todayEntries = (timeEntriesRes.data as any[]) || [];
-        // If todayEntries is empty, check recentShiftsRes for any entry completed today or matching this booking
+        const getLocalDateInTz = (iso: string) => {
+            try {
+                return new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(new Date(iso));
+            } catch {
+                return new Date(iso).toISOString().split('T')[0];
+            }
+        };
+        const currentShiftCloseMs = getBookingPostShiftCloseMs(booking);
+        const withinCurrentPostShiftWindow = currentShiftCloseMs === null || now.getTime() <= currentShiftCloseMs;
+
+        // Filter entries to today's company-timezone date (or an entry for this booking still inside its 4h post-shift window)
+        const matchingEntriesToday = todayEntries.filter((e: any) => {
+            if (!e.clock_in) return false;
+            if (getLocalDateInTz(e.clock_in) === todayStr) return true;
+            return e.booking_id === booking.id && withinCurrentPostShiftWindow && (!e.clock_out || (Date.now() - new Date(e.clock_out).getTime()) <= 4 * 60 * 60 * 1000);
+        });
+
+        // If todayEntries is empty, check recentShiftsRes for an entry from today (or matching this booking if still within 4h post-shift window)
         const fallbackRecent = (recentShiftsRes.data as any[] || []).find((s: any) => {
             if (!s.clock_out) return false;
-            const shiftDateStr = new Date(s.clock_in).toISOString().split('T')[0];
-            const localShiftDate = new Date(s.clock_in).toLocaleDateString("en-CA"); // YYYY-MM-DD
-            return shiftDateStr === todayStr || localShiftDate === todayStr || s.booking_id === booking.id;
+            const localShiftDate = getLocalDateInTz(s.clock_in);
+            if (localShiftDate === todayStr) return true;
+            return s.booking_id === booking.id && withinCurrentPostShiftWindow && (Date.now() - new Date(s.clock_out).getTime()) <= 4 * 60 * 60 * 1000;
         });
-        todayTimeEntry = todayEntries[0] || fallbackRecent || null;
+        todayTimeEntry = matchingEntriesToday[0] || fallbackRecent || null;
         breakPolicy = policyRes.data;
         lenderCompanyName = companyRes.data?.name ?? null;
         todayOvertimeRequests = (overtimeReqRes.data as any[]) || [];
@@ -263,7 +314,16 @@ export default async function TimeClockPage({
             : (todayTimeEntry?.clock_out ? [todayTimeEntry] : []);
 
         (listToSum || [])
-            .filter((e: any) => !NON_WORKED_STATUSES.includes(String(e.status || '')))
+            .filter((e: any) => {
+                if (NON_WORKED_STATUSES.includes(String(e.status || ''))) return false;
+                if (!e.clock_in) return false;
+                try {
+                    const entryLocalDate = new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(new Date(e.clock_in));
+                    return entryLocalDate === todayStr;
+                } catch {
+                    return new Date(e.clock_in).toISOString().split('T')[0] === todayStr;
+                }
+            })
             .forEach((e: any) => {
                 if (e.clock_in && e.clock_out) {
                     const diffMs = new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime();
