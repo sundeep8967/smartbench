@@ -206,28 +206,34 @@ export function CheckoutOrderSummary({
                                                 ) : (
                                                     <ChevronRight size={14} className="text-gray-600 shrink-0 mt-0.5" />
                                                 )}
-                                                <span>
-                                                    {lender.name} ({lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural})
-                                                </span>
+                                                <div className="space-y-0.5">
+                                                    <div className="leading-snug">{lender.name}</div>
+                                                    <div className="leading-snug">
+                                                        {lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural}
+                                                    </div>
+                                                </div>
                                             </div>
                                             <span className="font-bold text-xs text-gray-900 shrink-0">
                                                 {formatCurrency(lender.subtotal)}
                                             </span>
                                         </button>
                                     ) : (
-                                        <div className="flex items-start justify-between py-0.5 font-bold text-xs text-gray-900 uppercase tracking-wide leading-snug">
-                                            <span className="pr-2">
-                                                {lender.name} ({lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural})
-                                            </span>
-                                            <span className="font-bold text-xs text-gray-900 shrink-0">
-                                                {formatCurrency(lender.subtotal)}
-                                            </span>
+                                        <div className="space-y-0.5 py-0.5 font-bold text-xs text-gray-900 uppercase tracking-wide leading-snug">
+                                            <div className="flex items-start justify-between">
+                                                <span className="pr-2">{lender.name}</span>
+                                                <span className="font-bold text-xs text-gray-900 shrink-0">
+                                                    {formatCurrency(lender.subtotal)}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                {lender.workers.length} {workerPlural} • {lender.totalHours} {hourPlural}
+                                            </div>
                                         </div>
                                     )}
 
                                     {/* Worker Line Items (when expanded) */}
                                     {expanded && (
-                                        <div className="space-y-1 pl-4 sm:pl-5">
+                                        <div className={`space-y-1 ${chevronVisible ? "pl-4 sm:pl-5" : ""}`}>
                                             {lender.workers.map((w) => {
                                                 const wHourPlural = w.hours === 1 ? 'hr' : 'hrs';
                                                 return (
@@ -235,8 +241,8 @@ export function CheckoutOrderSummary({
                                                         key={w.id}
                                                         className="flex items-baseline justify-between text-xs text-gray-600"
                                                     >
-                                                        <span className="truncate pr-2">
-                                                            • {w.fullName} • {w.hours} {wHourPlural} @ ${formatRate(w.rate)}/hr
+                                                        <span className="pr-2 leading-snug">
+                                                            {w.fullName} • {w.hours} {wHourPlural} @ ${formatRate(w.rate)}/hr
                                                         </span>
                                                         <span className="font-medium text-gray-900 shrink-0">
                                                             {formatCurrency(w.lineTotal)}
