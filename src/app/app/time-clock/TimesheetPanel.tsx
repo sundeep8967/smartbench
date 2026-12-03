@@ -55,6 +55,8 @@ export interface ActiveBooking {
     worker_signed?: boolean;
     worker_checked_in?: boolean;
     worker_checked_in_at?: string | null;
+    worker_checked_in_photo_url?: string | null;
+    worker_checked_in_gps?: { lat: number; lng: number; accuracy: number } | null;
     early_start_requested?: boolean;
     early_start_requested_at?: string | null;
     early_start_requested_by?: string | null;

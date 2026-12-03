@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TimeClockClient from './TimeClockClient';
 import { timeClockAction } from './actions';
@@ -1137,5 +1137,57 @@ describe('TimeClockClient', () => {
 
         expect(screen.getByText(/today's shift/i)).toBeInTheDocument();
         expect(screen.getByText('Supervisor On Site')).toBeInTheDocument();
+    });
+
+    it('should auto-clock-in at shift start after "I\'m Here" WITHOUT calling navigator.geolocation a second time', async () => {
+        const now = new Date();
+        const fiveMinAgo = new Date(now.getTime() - 5 * 60 * 1000);
+        const fourHrsLater = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const startStr = `${pad(fiveMinAgo.getHours())}:${pad(fiveMinAgo.getMinutes())}:00`;
+        const endStr = `${pad(fourHrsLater.getHours())}:${pad(fourHrsLater.getMinutes())}:00`;
+
+        const getCurrentPositionMock = vi.fn();
+        Object.defineProperty(navigator, 'geolocation', {
+            value: { getCurrentPosition: getCurrentPositionMock },
+            configurable: true,
+        });
+        (timeClockAction as any).mockResolvedValue({ id: 'shift-auto-1', status: 'Active' });
+
+        const savedGps = { lat: 44.6982, lng: -93.2077, accuracy: 25 };
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: startStr,
+                    shift_end_time: endStr,
+                    worker_checked_in: true,
+                    worker_checked_in_at: fiveMinAgo.toISOString(),
+                    worker_checked_in_photo_url: 'https://example.com/im_here_photo.jpg',
+                    worker_checked_in_gps: savedGps,
+                } as any}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        await waitFor(() => {
+            expect(timeClockAction).toHaveBeenCalledWith(
+                'clock_in',
+                'proj-1',
+                undefined,
+                savedGps,
+                'https://example.com/im_here_photo.jpg',
+                undefined
+            );
+        });
+
+        // Must NOT prompt or collect GPS a second time when auto-clocking in after "I'm Here"
+        expect(getCurrentPositionMock).not.toHaveBeenCalled();
     });
 });

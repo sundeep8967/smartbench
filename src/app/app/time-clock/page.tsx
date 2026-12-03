@@ -456,6 +456,15 @@ export default async function TimeClockPage({
         if (workerCheckinAg?.data) {
             (b as any).worker_checked_in = true;
             (b as any).worker_checked_in_at = (workerCheckinAg.data as any).timestamp;
+            if ((workerCheckinAg.data as any).signature_hash) {
+                try {
+                    const parsed = JSON.parse(Buffer.from((workerCheckinAg.data as any).signature_hash, 'base64').toString('utf8'));
+                    (b as any).worker_checked_in_photo_url = parsed.photo_url || null;
+                    (b as any).worker_checked_in_gps = parsed.gps || null;
+                } catch {
+                    // Ignore malformed signature_hash
+                }
+            }
         }
         if (earlyStartReqAg?.data) {
             (b as any).early_start_requested = true;
@@ -478,6 +487,8 @@ export default async function TimeClockPage({
                 company_signed: companyApprovedBooking,
                 worker_checked_in: (resolvedBookingRes.data as any).worker_checked_in ?? false,
                 worker_checked_in_at: (resolvedBookingRes.data as any).worker_checked_in_at ?? null,
+                worker_checked_in_photo_url: (resolvedBookingRes.data as any).worker_checked_in_photo_url ?? null,
+                worker_checked_in_gps: (resolvedBookingRes.data as any).worker_checked_in_gps ?? null,
                 early_start_requested: (resolvedBookingRes.data as any).early_start_requested ?? false,
                 early_start_requested_at: (resolvedBookingRes.data as any).early_start_requested_at ?? null,
                 early_start_requested_by: (resolvedBookingRes.data as any).early_start_requested_by ?? null,
