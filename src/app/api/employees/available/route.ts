@@ -1046,6 +1046,8 @@ export async function GET(request: NextRequest) {
             lender_insurances: avail?.insurances ?? null,
             lender_business_hours_start: avail?.sla_config?.businessHoursStart ?? '07:00',
             lender_business_hours_end: avail?.sla_config?.businessHoursEnd ?? '17:00',
+            lender_quiet_hours_start: avail?.sla_config?.quietHoursStart ?? '20:00',
+            lender_quiet_hours_end: avail?.sla_config?.quietHoursEnd ?? '05:00',
             lender_timezone: avail?.sla_config?.timezone ?? 'America/Chicago',
 
             // Company metrics

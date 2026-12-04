@@ -393,8 +393,8 @@ export function WorkerProfileModal({
         const slaConfig: SlaConfig = {
             businessHoursStart: (worker.lender_business_hours_start || "07:00").slice(0, 5),
             businessHoursEnd: (worker.lender_business_hours_end || "17:00").slice(0, 5),
-            quietHoursStart: "20:00",
-            quietHoursEnd: "05:00",
+            quietHoursStart: (worker.lender_quiet_hours_start || "20:00").slice(0, 5),
+            quietHoursEnd: (worker.lender_quiet_hours_end || "05:00").slice(0, 5),
             timezone: tz,
         };
         const noticeHours = Number(worker.same_day_notice_hours ?? 1.5);
@@ -666,9 +666,27 @@ export function WorkerProfileModal({
         const tz = worker.lender_timezone || "America/Chicago";
         const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
         if (dateStr < todayStr && !isDateToday(dateStr)) return false;
-        // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true
+        // Same-Day Opt-In Gate: today's date requires same_day_opt_in to be true;
+        // if outside Business Hours and same_day_opt_in is false, tomorrow is also ineligible for Standard Booking (Scenario A)
+        if (!worker.same_day_opt_in) {
+            if (isDateToday(dateStr)) return false;
+            const now = new Date();
+            const [y, m, d] = todayStr.split("-").map(Number);
+            const tmrw = new Date(Date.UTC(y, m - 1, d + 1));
+            const tomorrowStr = `${tmrw.getUTCFullYear()}-${String(tmrw.getUTCMonth() + 1).padStart(2, "0")}-${String(tmrw.getUTCDate()).padStart(2, "0")}`;
+            if (dateStr === tomorrowStr) {
+                const parts = new Intl.DateTimeFormat('en-US', {
+                    timeZone: tz,
+                    hour: 'numeric',
+                    minute: 'numeric',
+                    hour12: false,
+                }).formatToParts(now);
+                const curM = (Number(parts.find(p => p.type === 'hour')?.value ?? 0) % 24) * 60 + Number(parts.find(p => p.type === 'minute')?.value ?? 0);
+                const bhEndM = parseTimeToMinutes((worker.lender_business_hours_end || "17:00").slice(0, 5)) ?? (17 * 60);
+                if (curM >= bhEndM) return false;
+            }
+        }
         if (isDateToday(dateStr)) {
-            if (!worker.same_day_opt_in) return false;
             if (earliestSameDayArrival) {
                 // If earliest arrival falls on a subsequent day (e.g. after business hours / quiet hours rollover), today cannot be booked
                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {

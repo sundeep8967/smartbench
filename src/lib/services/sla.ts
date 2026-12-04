@@ -235,38 +235,61 @@ export function computeEarliestPossibleArrival(
     sameDayNoticeHours: number,
     searchTime: Date = new Date()
 ): Date {
-    const currentH = localHour(cfg.timezone, searchTime);
-    const bhStart = parseHHMM(cfg.businessHoursStart);
-    const todayStr = localDateStr(cfg.timezone, searchTime);
-
-    let effectiveClockStart: Date;
-
-    const isDuringBiz = isHourInWindow(currentH, bhStart, parseHHMM(cfg.businessHoursEnd));
-    if (!isDuringBiz) {
-        // Outside business hours: SLA clock starts at the next business hours start
-        const hhStr = String(Math.floor(bhStart)).padStart(2, '0');
-        const mmStr = String(Math.round((bhStart % 1) * 60)).padStart(2, '0');
-        const bhStartTodayUTC = getUTCForLocalTime(cfg.timezone, todayStr, hhStr, mmStr);
-
-        if (bhStartTodayUTC > searchTime) {
-            effectiveClockStart = bhStartTodayUTC;
-        } else {
-            const tomorrow = new Date(searchTime);
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            const tomorrowStr = localDateStr(cfg.timezone, tomorrow);
-            effectiveClockStart = getUTCForLocalTime(cfg.timezone, tomorrowStr, hhStr, mmStr);
-        }
-    } else {
-        effectiveClockStart = searchTime;
-    }
-
-    // 2. SLA Timer: 30 minutes for Same-Day
+    // 1. Same-Day SLA Timer (30 minutes) must finish inside Lending Company Notification Hours
+    //    (outside [quietHoursStart, quietHoursEnd]). If it hits Quiet Hours, it pauses and resumes at quietHoursEnd.
     const slaMs = 30 * 60 * 1000;
-
-    // 3. Same-Day Notice Requirement (hours -> ms)
     const noticeMs = (Number(sameDayNoticeHours) || 0) * 3600 * 1000;
 
-    return new Date(effectiveClockStart.getTime() + slaMs + noticeMs);
+    const qStart = parseHHMM(cfg.quietHoursStart);
+    const qEnd = parseHHMM(cfg.quietHoursEnd);
+
+    let slaFinish: Date;
+
+    if (qStart === qEnd) {
+        // 24-hour notifications (no quiet hours)
+        slaFinish = new Date(searchTime.getTime() + slaMs);
+    } else {
+        const currentH = localHour(cfg.timezone, searchTime);
+
+        const toHHMM = (hVal: number) => {
+            const totalM = Math.round(hVal * 60);
+            return {
+                hh: String(Math.floor(totalM / 60) % 24).padStart(2, '0'),
+                mm: String(totalM % 60).padStart(2, '0'),
+            };
+        };
+
+        const nextLocalInstantAfter = (targetH: number, ref: Date): Date => {
+            const { hh, mm } = toHHMM(targetH);
+            const refStr = localDateStr(cfg.timezone, ref);
+            const todayTarget = getUTCForLocalTime(cfg.timezone, refStr, hh, mm);
+            if (todayTarget > ref) return todayTarget;
+            const nextDay = new Date(ref.getTime() + 24 * 60 * 60 * 1000);
+            const nextStr = localDateStr(cfg.timezone, nextDay);
+            return getUTCForLocalTime(cfg.timezone, nextStr, hh, mm);
+        };
+
+        if (isHourInWindow(currentH, qStart, qEnd)) {
+            // Inside Quiet Hours: 30m SLA starts at next Notification Start (quietHoursEnd)
+            const nextNotifStart = nextLocalInstantAfter(qEnd, searchTime);
+            slaFinish = new Date(nextNotifStart.getTime() + slaMs);
+        } else {
+            // Inside Notification Hours: check if 30m SLA finishes before Quiet Hours Start
+            const nextQuietStart = nextLocalInstantAfter(qStart, searchTime);
+            const activeBeforeQuietMs = Math.max(0, nextQuietStart.getTime() - searchTime.getTime());
+
+            if (activeBeforeQuietMs >= slaMs) {
+                slaFinish = new Date(searchTime.getTime() + slaMs);
+            } else {
+                // Partially runs before Quiet Hours, pauses until Notification Start, then finishes remaining SLA
+                const remainingSlaMs = slaMs - activeBeforeQuietMs;
+                const nextNotifStart = nextLocalInstantAfter(qEnd, nextQuietStart);
+                slaFinish = new Date(nextNotifStart.getTime() + remainingSlaMs);
+            }
+        }
+    }
+
+    return new Date(slaFinish.getTime() + noticeMs);
 }
 
 /**

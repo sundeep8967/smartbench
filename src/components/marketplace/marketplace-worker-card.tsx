@@ -97,6 +97,8 @@ export interface WorkerData {
     match_type?: 'best' | 'possible';
     lender_business_hours_start?: string | null;
     lender_business_hours_end?: string | null;
+    lender_quiet_hours_start?: string | null;
+    lender_quiet_hours_end?: string | null;
     lender_timezone?: string | null;
     same_day_notice_hours?: number | null;
 }
