@@ -332,43 +332,57 @@ describe('Micro-Suite 8: Booking & SLA Timers.md Specifications', () => {
     describe('Table 2: Out of Business Hours (Quiet Hours Supremacy)', () => {
         const sameDayNoticeHours = 2.0; // 2 Hours
 
-        it('Row 1: Search at Tuesday 4:00 AM for 9:00 AM shift -> Earliest Arrival 9:30 AM (Show: NO)', () => {
+        it('Row 1: Search at Tuesday 4:00 AM (in Quiet Hours 8 PM-5 AM) -> SLA starts 5:00 AM -> Earliest Arrival 7:30 AM', () => {
             // Tuesday 4:00 AM Chicago (09:00 UTC)
             const searchTime = new Date('2026-10-20T09:00:00Z');
             const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
 
-            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
-            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
+            // Quiet hours end 5:00 AM + 30m SLA + 2h Notice = 7:30 AM (12:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-20T12:30:00.000Z');
 
             const shiftStart = new Date('2026-10-20T14:00:00Z'); // 9:00 AM Chicago
-            const showWorker = arrival.getTime() <= shiftStart.getTime();
-            expect(showWorker).toBe(false);
+            expect(arrival.getTime() <= shiftStart.getTime()).toBe(true);
         });
 
-        it('Row 2: Search at Tuesday 5:00 AM for 9:30 AM shift -> Earliest Arrival 9:30 AM (Show: YES)', () => {
+        it('Row 2: Search at Tuesday 5:00 AM (Notification Hours active) -> Earliest Arrival 7:30 AM', () => {
             // Tuesday 5:00 AM Chicago (10:00 UTC)
             const searchTime = new Date('2026-10-20T10:00:00Z');
             const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
 
-            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
-            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
-
-            const shiftStart = new Date('2026-10-20T14:30:00Z'); // 9:30 AM Chicago
-            const showWorker = arrival.getTime() <= shiftStart.getTime();
-            expect(showWorker).toBe(true);
+            // 5:00 AM + 30m SLA + 2h Notice = 7:30 AM (12:30 UTC)
+            expect(arrival.toISOString()).toBe('2026-10-20T12:30:00.000Z');
         });
 
-        it('Row 3: Search at Tuesday 6:30 AM for 10:00 AM shift -> Earliest Arrival 9:30 AM (Show: YES)', () => {
-            // Tuesday 6:30 AM Chicago (11:30 UTC)
-            const searchTime = new Date('2026-10-20T11:30:00Z');
-            const arrival = computeEarliestPossibleArrival(tableConfig, sameDayNoticeHours, searchTime);
+        it('Row 3: Scenario A — Business 6AM-8PM, Notifications 12AM-11:30PM, Search 8:25 PM w/ 30m notice -> 9:25 PM same day', () => {
+            const scenarioAConfig: SlaConfig = {
+                businessHoursStart: '06:00',
+                businessHoursEnd: '20:00',
+                quietHoursStart: '23:30',
+                quietHoursEnd: '00:00',
+                timezone: 'America/Chicago',
+            };
+            // Dec 1, 2026 8:25 PM CST (UTC-6 -> 2026-12-02T02:25:00Z)
+            const searchTime = new Date('2026-12-02T02:25:00Z');
+            const arrival = computeEarliestPossibleArrival(scenarioAConfig, 0.5, searchTime);
 
-            // Pauses until 7:00 AM + 30m SLA + 2h Notice = 9:30 AM (14:30 UTC)
-            expect(arrival.toISOString()).toBe('2026-10-20T14:30:00.000Z');
+            // 8:25 PM + 30m SLA (8:55 PM, finishes inside 12AM-11:30PM) + 30m notice = 9:25 PM CST (03:25 UTC)
+            expect(arrival.toISOString()).toBe('2026-12-02T03:25:00.000Z');
+        });
 
-            const shiftStart = new Date('2026-10-20T15:00:00Z'); // 10:00 AM Chicago
-            const showWorker = arrival.getTime() <= shiftStart.getTime();
-            expect(showWorker).toBe(true);
+        it('Row 4: SLA spilling past Notification End (11:15 PM w/ 11:30 PM end) pauses until 12:00 AM and finishes at 12:45 AM w/ 30m notice', () => {
+            const scenarioAConfig: SlaConfig = {
+                businessHoursStart: '06:00',
+                businessHoursEnd: '20:00',
+                quietHoursStart: '23:30',
+                quietHoursEnd: '00:00',
+                timezone: 'America/Chicago',
+            };
+            // Dec 1, 2026 11:15 PM CST (05:15 UTC Dec 2)
+            const searchTime = new Date('2026-12-02T05:15:00Z');
+            const arrival = computeEarliestPossibleArrival(scenarioAConfig, 0.5, searchTime);
+
+            // 15m active (11:15-11:30), pauses 11:30-12:00, remaining 15m (12:00-12:15) + 30m notice = 12:45 AM CST (06:45 UTC)
+            expect(arrival.toISOString()).toBe('2026-12-02T06:45:00.000Z');
         });
     });
 
