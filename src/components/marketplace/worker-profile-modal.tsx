@@ -469,8 +469,8 @@ export function WorkerProfileModal({
         const currentStartM = parseTimeToMinutes(startTime);
         let effStartM = shiftWindowBounds.effectiveWindowStart;
 
-        // If today is among selected dates (or if dates not yet chosen), start time must respect earliest arrival
-        const shouldEnforceSameDay = earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0);
+        // If today is among selected dates, start time must respect earliest arrival
+        const shouldEnforceSameDay = earliestSameDayArrival && hasTodaySelected;
         if (shouldEnforceSameDay && earliestSameDayArrival) {
             if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
                 effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
@@ -867,7 +867,7 @@ export function WorkerProfileModal({
             }
         }
         // Spec: Booking & SLA Timers.md — If shift includes today, check against earliest allowable start time
-        if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
+        if (earliestSameDayArrival && hasTodaySelected) {
             if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                 return {
                     isViolated: true,
@@ -2427,7 +2427,7 @@ export function WorkerProfileModal({
                                                     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                     return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
                                                 });
-                                                if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
+                                                if (earliestSameDayArrival && hasTodaySelected) {
                                                     if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
                                                         const exactTime = earliestSameDayArrival.formattedRawArrival;
                                                         if (!rawOpts.includes(exactTime)) {
@@ -2479,7 +2479,7 @@ export function WorkerProfileModal({
                                                     if (pStart !== null && totalM < pStart) return false;
                                                 }
                                                 // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                                if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
+                                                if (earliestSameDayArrival && hasTodaySelected) {
                                                     if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                         if (hasTodaySelected) return false;
                                                     } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
