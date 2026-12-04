@@ -377,4 +377,47 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
         expect(screen.getAllByText('Verified On-Site')).toHaveLength(2);
         expect(screen.getAllByRole('link', { name: /Open in Maps/i })).toHaveLength(2);
     });
+
+    it('sends PATCH /api/timesheets when approving a timesheet from the Supervisor modal', async () => {
+        const mockCompletedWorker: any = {
+            bookingId: 'b-approve',
+            workerId: 'w-5',
+            workerName: 'Paul Hello',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            lenderCompanyName: 'Hello Construction',
+            timeEntryId: 'te-approve-1',
+            status: 'Pending_Verification',
+            clockInTime: '2026-12-03T15:21:00Z',
+            clockOutTime: '2026-12-03T19:21:00Z',
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockCompletedWorker]}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={true}
+                companyName="Peter Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        // Open modal via card button, then click Approve Timesheet inside modal footer
+        fireEvent.click(screen.getByRole('button', { name: /Approve Timesheet/i }));
+        const approveBtns = screen.getAllByRole('button', { name: /Approve Timesheet/i });
+        fireEvent.click(approveBtns[approveBtns.length - 1]);
+
+        await waitFor(() => {
+            expect(global.fetch).toHaveBeenCalledWith(
+                '/api/timesheets',
+                expect.objectContaining({
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        time_entry_id: 'te-approve-1',
+                        action: 'approve',
+                    }),
+                })
+            );
+        });
+    });
 });
