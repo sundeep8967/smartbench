@@ -418,6 +418,8 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
                     }),
                 })
             );
+            // Worker card should be removed from Supervisor tab after approval
+            expect(screen.queryByText('Paul Hello')).not.toBeInTheDocument();
         });
     });
 });

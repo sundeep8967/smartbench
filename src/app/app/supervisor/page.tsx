@@ -209,11 +209,24 @@ export default async function SupervisorPage() {
 
         const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-        // Map each booking to a SupervisorJobsiteWorker row
-        const supervisorWorkers: SupervisorJobsiteWorker[] = (jobsiteBookings as any[]).map((b: any) => {
+        // Map each booking to a SupervisorJobsiteWorker row (excluding workers whose shift timesheet is already Verified/approved)
+        const supervisorWorkers = (jobsiteBookings as any[]).map((b: any): SupervisorJobsiteWorker | null => {
             const workerEntries = (jobsiteEntries || []).filter(e => e.booking_id === b.id);
             const activeEntry = workerEntries.find(e => e.status === 'Active' && !e.clock_out);
             const latestCompleted = workerEntries.find(e => e.clock_out);
+
+            if (!activeEntry && latestCompleted?.clock_out && String(latestCompleted.status).toLowerCase() === 'verified') {
+                const companyTz = (member?.company as any)?.timezone || 'America/Chicago';
+                let verifiedLocalDate = '';
+                try {
+                    verifiedLocalDate = new Intl.DateTimeFormat('en-CA', { timeZone: companyTz }).format(new Date(latestCompleted.clock_out));
+                } catch {
+                    verifiedLocalDate = String(latestCompleted.clock_out).split('T')[0];
+                }
+                if (!b.end_date || b.end_date <= todayStr || verifiedLocalDate === todayStr) {
+                    return null;
+                }
+            }
 
             let status: SupervisorJobsiteWorker['status'] = 'Not_Clocked_In';
             let currentEntry = activeEntry || latestCompleted || null;
@@ -280,7 +293,7 @@ export default async function SupervisorPage() {
                 currentEntry: currentEntry,
                 booking: b,
             };
-        });
+        }).filter((w): w is SupervisorJobsiteWorker => w !== null);
 
         return (
             <div className="w-full space-y-6">

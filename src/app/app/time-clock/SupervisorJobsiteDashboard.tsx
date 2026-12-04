@@ -253,6 +253,7 @@ export function SupervisorJobsiteDashboard({
     // In-page Timesheet Modal state
     const [timesheetModalEntry, setTimesheetModalEntry] = useState<SupervisorJobsiteWorker | null>(null);
     const [timesheetActionLoading, setTimesheetActionLoading] = useState(false);
+    const [approvedBookingIds, setApprovedBookingIds] = useState<Set<string>>(() => new Set());
 
     // Supervisor Edit Time Modal state
     const [editModal, setEditModal] = useState<{
@@ -562,6 +563,13 @@ export function SupervisorJobsiteDashboard({
                     : `Timesheet for ${worker.workerName} has been flagged for dispute review.`,
             });
             setTimesheetModalEntry(null);
+            if (action === "approve") {
+                setApprovedBookingIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(worker.bookingId);
+                    return next;
+                });
+            }
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new Event("timesheetsUpdated"));
             }
@@ -577,8 +585,10 @@ export function SupervisorJobsiteDashboard({
         }
     };
 
-    // Filter workers based on selected project
+    // Filter out approved/verified shifts and apply selected project filter
     const filteredWorkers = workers.filter((w) => {
+        if (approvedBookingIds.has(w.bookingId)) return false;
+        if (String(w.currentEntry?.status || "").toLowerCase() === "verified") return false;
         if (selectedProjectId === "all") return true;
         const workerProjId = w.projectId || w.booking?.project_id || w.booking?.project?.id;
         const workerProjName = w.projectName || w.booking?.project?.name;
