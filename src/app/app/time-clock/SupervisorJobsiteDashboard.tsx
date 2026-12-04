@@ -679,13 +679,6 @@ export function SupervisorJobsiteDashboard({
                                 Check Into Project
                             </Button>
                         )}
-
-                        <Link href="/app/timesheets">
-                            <Button variant="outline" className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-white text-xs gap-1.5">
-                                <FileText size={14} />
-                                Review Timesheets
-                            </Button>
-                        </Link>
                     </div>
                 </div>
 
