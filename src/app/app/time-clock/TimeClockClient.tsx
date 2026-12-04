@@ -386,9 +386,13 @@ export default function TimeClockClient({
     const [draftTravelMins, setDraftTravelMins] = useState<number>(0);
     const [draftSubmitting, setDraftSubmitting] = useState(false);
     const hasDraftBreaksEditedRef = useRef(false);
+    const clockOutInitiatedAtRef = useRef<string | null>(null);
+    const initialDraftClockInRef = useRef<string>("");
+    const initialDraftClockOutRef = useRef<string>("");
     const pendingClockOutDraftRef = useRef<{
         clock_in?: string;
         clock_out?: string;
+        system_clock_out?: string;
         total_break_minutes?: number;
         travel_duration_minutes?: number;
         notes?: string;
@@ -1179,7 +1183,7 @@ export default function TimeClockClient({
     const handleAction = async (
         action: "clock_in" | "clock_out" | "start_break" | "end_break" | "start_travel" | "end_travel",
         photoUrl?: string,
-        draftData?: { clock_in?: string; clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number; notes?: string },
+        draftData?: { clock_in?: string; clock_out?: string; system_clock_out?: string; total_break_minutes?: number; travel_duration_minutes?: number; notes?: string },
         gpsOptions?: { skipGpsCapture?: boolean; preCapturedGps?: GpsCoords | null }
     ) => {
         if (action !== "clock_in" && isOptimistic) {
@@ -1305,8 +1309,13 @@ export default function TimeClockClient({
         setIsDraftEditing(false);
         hasDraftBreaksEditedRef.current = false;
         const now = new Date();
-        setDraftClockOut(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`);
-        setDraftClockIn(toHHMMInput(optimisticActiveShift.clock_in));
+        const initialOutHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        const initialInHHMM = toHHMMInput(optimisticActiveShift.clock_in);
+        clockOutInitiatedAtRef.current = now.toISOString();
+        initialDraftClockOutRef.current = initialOutHHMM;
+        initialDraftClockInRef.current = initialInHHMM;
+        setDraftClockOut(initialOutHHMM);
+        setDraftClockIn(initialInHHMM);
 
         const parsedBreaks = parseBreaksFromEntry(optimisticActiveShift as TodayTimeEntry);
         setDraftBreakSlots({
@@ -1403,9 +1412,13 @@ export default function TimeClockClient({
             updatedNotes = `${baseNotes ? baseNotes + " " : ""}[BREAKS_JSON:${JSON.stringify(editedBreaksList)}]`;
         }
 
+        const clockInEdited = draftClockIn !== initialDraftClockInRef.current;
+        const clockOutEdited = draftClockOut !== initialDraftClockOutRef.current;
+
         return {
-            clock_in: inDate.toISOString(),
-            clock_out: outDate.toISOString(),
+            clock_in: clockInEdited ? inDate.toISOString() : optimisticActiveShift.clock_in,
+            clock_out: (clockOutEdited || !clockOutInitiatedAtRef.current) ? outDate.toISOString() : clockOutInitiatedAtRef.current,
+            ...(clockOutInitiatedAtRef.current ? { system_clock_out: clockOutInitiatedAtRef.current } : {}),
             total_break_minutes: draftBreakMins,
             travel_duration_minutes: draftTravelMins,
             ...(updatedNotes !== undefined ? { notes: updatedNotes } : {}),

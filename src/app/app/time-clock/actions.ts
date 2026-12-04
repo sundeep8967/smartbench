@@ -19,6 +19,7 @@ export async function timeClockAction(
     draftData?: {
         clock_in?: string;
         clock_out?: string;
+        system_clock_out?: string;
         total_break_minutes?: number;
         travel_duration_minutes?: number;
         notes?: string;
@@ -330,7 +331,16 @@ export async function timeClockAction(
                 .single();
 
             const isAlreadyVerified = existingEntry?.status === 'Verified';
-            const systemClockOut = new Date().toISOString();
+            // Anchor system_clock_out to when the worker clicked Clock Out (not modal confirmation time)
+            const nowMs = Date.now();
+            let systemClockOutDate = new Date(nowMs);
+            if (draftData?.system_clock_out) {
+                const candidate = new Date(draftData.system_clock_out);
+                if (!isNaN(candidate.getTime()) && candidate.getTime() <= nowMs + 60000 && candidate.getTime() >= nowMs - 2 * 60 * 60 * 1000) {
+                    systemClockOutDate = candidate;
+                }
+            }
+            const systemClockOut = systemClockOutDate.toISOString();
 
             const updatePayload: any = {
                 clock_out: clockOut.toISOString(),
