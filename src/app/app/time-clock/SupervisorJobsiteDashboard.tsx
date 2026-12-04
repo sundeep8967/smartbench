@@ -534,7 +534,7 @@ export function SupervisorJobsiteDashboard({
         setTimesheetActionLoading(true);
         try {
             const res = await fetch("/api/timesheets", {
-                method: "POST",
+                method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     time_entry_id: worker.timeEntryId,
@@ -542,15 +542,23 @@ export function SupervisorJobsiteDashboard({
                 }),
             });
 
+            let result: any = null;
+            try {
+                result = await res.json();
+            } catch {
+                // Non-JSON response
+            }
+
             if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || `Failed to ${action} timesheet`);
+                throw new Error(result?.error || `Request failed with status ${res.status}`);
             }
 
             toast({
                 title: action === "approve" ? "Timesheet Approved ✅" : "Timesheet Disputed ⚠️",
                 description: action === "approve"
-                    ? `Timesheet for ${worker.workerName} has been approved.`
+                    ? (result?.payout_status === "released"
+                        ? `Timesheet verified & $${((result?.payout_amount_cents || 0) / 100).toFixed(2)} payout released!`
+                        : `Timesheet for ${worker.workerName} has been approved.`)
                     : `Timesheet for ${worker.workerName} has been flagged for dispute review.`,
             });
             setTimesheetModalEntry(null);
