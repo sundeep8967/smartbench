@@ -902,6 +902,73 @@ describe('TimeClockClient', () => {
         });
     });
 
+    it('anchors both clock_out and system_clock_out to when Clock Out button was clicked even if confirmed in the next minute', async () => {
+        const clickInstant = new Date('2026-12-04T19:21:50.000Z');
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(clickInstant);
+
+        try {
+            const activeShiftReadyToClockOut = {
+                id: 'shift-clk-time',
+                project_id: 'proj-1',
+                clock_in: '2026-12-04T15:21:00.000Z',
+                clock_out: null,
+                break_start: null,
+                break_end: null,
+                travel_start: null,
+                travel_duration_minutes: 0,
+                status: 'Active',
+                project: { name: 'Downtown Office Renovation' },
+                total_break_minutes: 0,
+            };
+
+            render(
+                <TimeClockClient
+                    initialActiveShift={activeShiftReadyToClockOut}
+                    recentShifts={[]}
+                    activeBooking={{
+                        ...mockBooking,
+                        shift_start_time: '09:21:00',
+                        shift_end_time: '13:21:00',
+                    }}
+                    todayTimeEntry={activeShiftReadyToClockOut}
+                    breakPolicy={null}
+                />
+            );
+
+            // Worker clicks Clock Out at 19:21:50Z
+            fireEvent.click(screen.getByRole('button', { name: /^clock out$/i }));
+            expect(screen.getByText(/Review Timesheet & Clock Out/i)).toBeInTheDocument();
+
+            // Simulate reviewing modal until next minute (19:22:15Z)
+            vi.setSystemTime(new Date('2026-12-04T19:22:15.000Z'));
+
+            const confirmBtn = screen.getByRole('button', { name: /confirm & clock out/i });
+            const fileInput = screen.getByTestId('clock-out-photo-input') as HTMLInputElement;
+            vi.spyOn(fileInput, 'click').mockImplementation(() => {});
+
+            fireEvent.click(confirmBtn);
+            const file = new File(['photo'], 'clockout2.jpg', { type: 'image/jpeg' });
+            fireEvent.change(fileInput, { target: { files: [file] } });
+
+            await vi.waitFor(() => {
+                expect(timeClockAction).toHaveBeenCalledWith(
+                    'clock_out',
+                    'proj-1',
+                    'shift-clk-time',
+                    null,
+                    'https://example.com/clock_out_test.jpg',
+                    expect.objectContaining({
+                        clock_out: clickInstant.toISOString(),
+                        system_clock_out: clickInstant.toISOString(),
+                    })
+                );
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('should render STATE H (SHIFT COMPLETED): metric boxes, Completed Shift card, and locked timesheet without edit icons or orange banner', () => {
         const now = new Date();
         const pad = (n: number) => String(n).padStart(2, '0');

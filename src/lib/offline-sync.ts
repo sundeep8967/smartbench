@@ -7,8 +7,10 @@ interface TimeClockActionPayload {
     draftData?: {
         clock_in?: string;
         clock_out?: string;
+        system_clock_out?: string;
         total_break_minutes?: number;
         travel_duration_minutes?: number;
+        notes?: string;
     };
 }
 

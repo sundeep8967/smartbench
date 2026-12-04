@@ -998,8 +998,6 @@ export default function TimesheetsPage() {
                                         detailEntry.booking?.lender_break_policy
                                     );
                                     const {
-                                        actualBillable,
-                                        actualNonBillable,
                                         nonBillableMin,
                                     } = calcActualHoursBreakdown(
                                         detailEntry.clock_in,
@@ -1171,7 +1169,7 @@ export default function TimesheetsPage() {
                                                 </div>
 
                                                 {/* Row 4: Shift End */}
-                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
+                                                <div className="grid grid-cols-12 py-3 items-center">
                                                     <div className="col-span-4 font-bold text-slate-800">Shift End</div>
                                                     <div className="col-span-4 flex items-center gap-1.5 font-medium text-slate-800">
                                                         <span>{formatTimeTo12h(detailEntry.system_clock_out || (!outEdit.hasEdit ? detailEntry.clock_out : null))}</span>
@@ -1203,22 +1201,6 @@ export default function TimesheetsPage() {
                                                                 )}
                                                             </>
                                                         ) : null}
-                                                    </div>
-                                                </div>
-
-                                                {/* Row 5: Actual Billable Hours */}
-                                                <div className="grid grid-cols-12 py-3 border-b border-slate-50 items-center">
-                                                    <div className="col-span-4 font-bold text-slate-900">Actual Billable Hours</div>
-                                                    <div className="col-span-8 flex items-center gap-1.5 font-bold text-[#1e3a8a] text-sm">
-                                                        <span>{actualBillable}</span>
-                                                    </div>
-                                                </div>
-
-                                                {/* Row 6: Actual Non-Billable Hours */}
-                                                <div className="grid grid-cols-12 py-3 items-center">
-                                                    <div className="col-span-4 font-bold text-slate-900">Actual Non-Billable Hours</div>
-                                                    <div className="col-span-8 flex items-center gap-1.5 font-bold text-[#1e3a8a] text-sm">
-                                                        <span>{actualNonBillable}</span>
                                                     </div>
                                                 </div>
                                             </div>
