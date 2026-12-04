@@ -55,7 +55,9 @@ export interface SupervisorJobsiteWorker {
     systemClockOut?: string | null;
     totalBreakMinutes?: number;
     gpsClockIn?: { lat: number; lng: number } | null;
+    gpsClockOut?: { lat: number; lng: number } | null;
     photoUrl?: string | null;
+    clockOutPhotoUrl?: string | null;
     safetyConfirmed?: boolean;
     workerCheckedInOnSite?: boolean;
     workerCheckedInAt?: string | null;
@@ -1577,57 +1579,100 @@ export function SupervisorJobsiteDashboard({
                                     </div>
                                 </div>
 
-                                {/* Clock-in Photo Verification & GPS Metadata */}
-                                {timesheetModalEntry.photoUrl && (
-                                    <div className="border border-gray-200 rounded-xl p-4">
-                                        <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                            <FileText size={13} className="text-primary" /> Start of Shift Photo
-                                        </h4>
-                                        <div className="flex flex-col sm:flex-row gap-4 items-start">
-                                            <a
-                                                href={timesheetModalEntry.photoUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0"
-                                            >
-                                                <img
-                                                    src={timesheetModalEntry.photoUrl}
-                                                    alt="Clock-in proof"
-                                                    className="w-32 h-32 object-cover transition-transform group-hover:scale-105"
-                                                />
-                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
-                                                    <ExternalLink size={14} className="mr-1" /> View Full
-                                                </div>
-                                            </a>
-                                            <div className="text-xs space-y-2 flex-1">
-                                                <div>
-                                                    <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">Captured Timestamp</span>
-                                                    <span className="text-gray-900 font-medium">
-                                                        {format12h(timesheetModalEntry.clockInTime)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
+                                {/* Photo & GPS Verification Cards (One Card Per Event) */}
+                                {(() => {
+                                    const isValidImg = (u?: string | null): u is string =>
+                                        typeof u === "string" && (/^https?:\/\//i.test(u) || u.startsWith("/") || u.startsWith("data:image/"));
 
-                                {/* GPS Location Data */}
-                                {timesheetModalEntry.gpsClockIn && (
-                                    <div className="border border-gray-200 rounded-xl p-4 flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <MapPin size={16} className="text-emerald-600" />
-                                            <div>
-                                                <p className="text-xs font-bold text-gray-900">GPS Location Captured</p>
-                                                <p className="text-[11px] text-text-tertiary">
-                                                    Latitude: {timesheetModalEntry.gpsClockIn.lat.toFixed(5)}, Longitude: {timesheetModalEntry.gpsClockIn.lng.toFixed(5)}
-                                                </p>
+                                    const events = [
+                                        {
+                                            key: "start",
+                                            title: "Start of Shift Photo",
+                                            alt: "Start of shift proof",
+                                            photo: isValidImg(timesheetModalEntry.photoUrl) ? timesheetModalEntry.photoUrl : null,
+                                            gps: timesheetModalEntry.gpsClockIn || null,
+                                            timestamp: timesheetModalEntry.clockInTime || null,
+                                        },
+                                        {
+                                            key: "end",
+                                            title: "End of Shift Photo",
+                                            alt: "End of shift proof",
+                                            photo: isValidImg(timesheetModalEntry.clockOutPhotoUrl) ? timesheetModalEntry.clockOutPhotoUrl : null,
+                                            gps: timesheetModalEntry.gpsClockOut || null,
+                                            timestamp: timesheetModalEntry.clockOutTime || null,
+                                        },
+                                    ].filter((ev) => ev.photo || ev.gps);
+
+                                    return events.map((ev) => (
+                                        <div key={ev.key} className="border border-gray-200 rounded-xl p-4">
+                                            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                                <FileText size={13} className="text-primary" /> {ev.title}
+                                            </h4>
+                                            <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                                {ev.photo ? (
+                                                    <a
+                                                        href={ev.photo}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="group relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 flex-shrink-0 w-32 h-32"
+                                                    >
+                                                        <img
+                                                            src={ev.photo}
+                                                            alt={ev.alt}
+                                                            className="w-32 h-32 object-cover transition-transform group-hover:scale-105"
+                                                            onError={(e) => {
+                                                                e.currentTarget.style.display = "none";
+                                                            }}
+                                                        />
+                                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-medium">
+                                                            <ExternalLink size={14} className="mr-1" /> View Full
+                                                        </div>
+                                                    </a>
+                                                ) : (
+                                                    <div className="rounded-lg border border-gray-200 bg-gray-100 flex-shrink-0 w-32 h-32 flex items-center justify-center text-[11px] font-medium text-gray-400 text-center px-2">
+                                                        No photo available
+                                                    </div>
+                                                )}
+
+                                                <div className="text-xs space-y-2.5 flex-1">
+                                                    {ev.gps && (
+                                                        <div className="space-y-1.5">
+                                                            <div>
+                                                                <p className="text-xs font-bold text-gray-900">GPS Location Captured</p>
+                                                                <p className="text-[11px] text-text-tertiary">
+                                                                    Latitude: {ev.gps.lat.toFixed(5)}, Longitude: {ev.gps.lng.toFixed(5)}
+                                                                </p>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center">
+                                                                    Verified On-Site
+                                                                </span>
+                                                                <a
+                                                                    href={`https://www.google.com/maps?q=${ev.gps.lat},${ev.gps.lng}`}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline bg-blue-50/60 border border-blue-200/80 px-2.5 py-0.5 rounded-md"
+                                                                >
+                                                                    <ExternalLink size={11} />
+                                                                    <span>Open in Maps</span>
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    <div>
+                                                        <span className="font-semibold text-text-tertiary uppercase text-[10px] tracking-wider block">
+                                                            Captured Timestamp
+                                                        </span>
+                                                        <span className="text-gray-900 font-semibold">
+                                                            {format12h(ev.timestamp)}
+                                                        </span>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
-                                        <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center gap-1">
-                                            Verified On-Site
-                                        </span>
-                                    </div>
-                                )}
+                                    ));
+                                })()}
                             </div>
 
                             {/* Modal Footer Actions */}
