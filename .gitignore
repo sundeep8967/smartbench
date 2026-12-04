@@ -53,5 +53,5 @@ supabase/.temp/
 /playwright/.auth/
 
 # Graphify
-graphify-out/cache/
+graphify-out/
 .env*
