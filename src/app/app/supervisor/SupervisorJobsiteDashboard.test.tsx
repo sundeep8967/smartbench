@@ -337,4 +337,44 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
         expect(screen.getByText('3.73')).toBeInTheDocument();
         expect(screen.getByText('.27')).toBeInTheDocument();
     });
+
+    it('renders Start and End of Shift Photo cards with GPS, Verified On-Site, Open in Maps, and safe fallback for non-URL tokens', () => {
+        const mockCompletedWorker: any = {
+            bookingId: 'b-photo-cards',
+            workerId: 'w-4',
+            workerName: 'Paul Hello',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            lenderCompanyName: 'Hello Construction',
+            shiftStartTime: '09:21:00',
+            shiftEndTime: '13:21:00',
+            status: 'Pending_Verification',
+            clockInTime: '2026-12-03T15:21:00Z',
+            clockOutTime: '2026-12-03T19:21:00Z',
+            photoUrl: 'on_site_checkin_verified',
+            clockOutPhotoUrl: 'https://example.com/clock_out.jpg',
+            gpsClockIn: { lat: 44.700213, lng: -93.208748 },
+            gpsClockOut: { lat: 44.700213, lng: -93.208748 },
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockCompletedWorker]}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={true}
+                companyName="Peter Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /Approve Timesheet/i }));
+
+        expect(screen.getByText('Start of Shift Photo')).toBeInTheDocument();
+        expect(screen.getByText('End of Shift Photo')).toBeInTheDocument();
+        expect(screen.getByText('No photo available')).toBeInTheDocument();
+        expect(screen.getByAltText('End of shift proof')).toHaveAttribute('src', 'https://example.com/clock_out.jpg');
+        expect(screen.getAllByText(/Latitude: 44\.70021, Longitude: -93\.20875/)).toHaveLength(2);
+        expect(screen.getAllByText('Verified On-Site')).toHaveLength(2);
+        expect(screen.getAllByRole('link', { name: /Open in Maps/i })).toHaveLength(2);
+    });
 });

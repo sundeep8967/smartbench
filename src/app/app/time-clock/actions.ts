@@ -285,6 +285,31 @@ export async function timeClockAction(
 
             const clockInTime = new Date().toISOString();
 
+            // Resolve real photo/GPS from "I'm Here" check-in when auto-clock-in passed the placeholder token
+            if ((!effectivePhotoUrl || effectivePhotoUrl === 'on_site_checkin_verified') && bookingId) {
+                try {
+                    const adminSupa = await createAdminClient();
+                    const { data: checkinAg } = await (adminSupa.from('user_agreements' as any) as any)
+                        .select('signature_hash')
+                        .eq('user_id', user.id)
+                        .eq('booking_id', bookingId)
+                        .like('agreement_type', 'Worker_On_Site_Checkin_%')
+                        .order('timestamp', { ascending: false })
+                        .limit(1)
+                        .maybeSingle();
+                    if (checkinAg?.signature_hash) {
+                        const parsed = JSON.parse(Buffer.from(checkinAg.signature_hash, 'base64').toString('utf8'));
+                        if (parsed?.photo_url) effectivePhotoUrl = parsed.photo_url;
+                        if (!effectiveGps && parsed?.gps) effectiveGps = parsed.gps;
+                    }
+                } catch {
+                    // Non-fatal fallback
+                }
+            }
+            if (effectivePhotoUrl === 'on_site_checkin_verified') {
+                effectivePhotoUrl = null;
+            }
+
             const isOvertimeShift = totalHoursWorkedToday >= 7.75 && !!approvedOt;
 
             const { data, error } = await supabase

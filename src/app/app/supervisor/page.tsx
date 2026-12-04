@@ -150,7 +150,7 @@ export default async function SupervisorPage() {
                 .eq('signer_role', 'WORKER_SAFETY'),
             adminSupabase
                 .from('user_agreements' as any)
-                .select('booking_id, timestamp')
+                .select('booking_id, timestamp, signature_hash')
                 .in('booking_id', bookingIds)
                 .eq('agreement_type', `Worker_On_Site_Checkin_${todayDateStr}`),
             adminSupabase
@@ -162,8 +162,23 @@ export default async function SupervisorPage() {
 
         const safetySet = new Set(((safetyAgreements.data as any[]) || []).map((s: any) => s.booking_id));
         const checkinMap = new Map<string, string>();
+        const checkinPhotoMap = new Map<string, string>();
+        const checkinGpsMap = new Map<string, { lat: number; lng: number }>();
         ((workerCheckinAgreements.data as any[]) || []).forEach((c: any) => {
             checkinMap.set(c.booking_id, c.timestamp);
+            if (c.signature_hash) {
+                try {
+                    const parsed = JSON.parse(Buffer.from(c.signature_hash, 'base64').toString('utf8'));
+                    if (parsed?.photo_url && typeof parsed.photo_url === 'string') {
+                        checkinPhotoMap.set(c.booking_id, parsed.photo_url);
+                    }
+                    if (parsed?.gps && typeof parsed.gps.lat === 'number' && typeof parsed.gps.lng === 'number') {
+                        checkinGpsMap.set(c.booking_id, { lat: parsed.gps.lat, lng: parsed.gps.lng });
+                    }
+                } catch {
+                    // Ignore malformed signature_hash
+                }
+            }
         });
         const earlyStartSet = new Set(((earlyStartAgreements.data as any[]) || []).map((e: any) => e.booking_id));
 
@@ -211,13 +226,22 @@ export default async function SupervisorPage() {
                 status = 'Pending_Verification';
             }
 
-            let parsedGps: { lat: number; lng: number } | null = null;
-            if (currentEntry?.gps_clock_in && typeof currentEntry.gps_clock_in === 'object') {
-                const g = currentEntry.gps_clock_in as any;
-                if (typeof g.lat === 'number' && typeof g.lng === 'number') {
-                    parsedGps = { lat: g.lat, lng: g.lng };
+            const parseGps = (raw: any): { lat: number; lng: number } | null => {
+                if (raw && typeof raw === 'object' && typeof raw.lat === 'number' && typeof raw.lng === 'number') {
+                    return { lat: raw.lat, lng: raw.lng };
                 }
-            }
+                return null;
+            };
+            const parsedGps = parseGps(currentEntry?.gps_clock_in) || checkinGpsMap.get(b.id) || null;
+            const parsedGpsOut = parseGps(currentEntry?.gps_clock_out);
+            const isImageUrl = (u: any): u is string =>
+                typeof u === 'string' && (/^https?:\/\//i.test(u) || u.startsWith('/') || u.startsWith('data:image/'));
+            const resolvedStartPhoto = isImageUrl(currentEntry?.project_photo_url)
+                ? currentEntry.project_photo_url
+                : (checkinPhotoMap.get(b.id) || null);
+            const resolvedEndPhoto = isImageUrl(currentEntry?.clock_out_photo_url)
+                ? currentEntry.clock_out_photo_url
+                : null;
 
             const lenderPolicy = b.lender_company_id ? policiesByCompany[b.lender_company_id] : null;
 
@@ -245,7 +269,9 @@ export default async function SupervisorPage() {
                 systemClockOut: (currentEntry as any)?.system_clock_out || null,
                 totalBreakMinutes: currentEntry?.total_break_minutes || 0,
                 gpsClockIn: parsedGps,
-                photoUrl: currentEntry?.project_photo_url || null,
+                gpsClockOut: parsedGpsOut,
+                photoUrl: resolvedStartPhoto,
+                clockOutPhotoUrl: resolvedEndPhoto,
                 safetyConfirmed: safetySet.has(b.id) || !!b.safety_orientation_confirmed,
                 workerCheckedInOnSite: checkinMap.has(b.id),
                 workerCheckedInAt: checkinMap.get(b.id) || null,
