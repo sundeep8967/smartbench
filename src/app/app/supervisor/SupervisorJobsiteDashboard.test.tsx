@@ -220,4 +220,65 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
         expect(screen.getAllByText('House Remodel').length).toBeGreaterThanOrEqual(1);
         expect(screen.queryByText('No Active Projects')).not.toBeInTheDocument();
     });
+
+    it('hides "Approve Timesheet" button before worker clocks out (Not_Clocked_In and Clocked_In)', () => {
+        const mockWorkers: any[] = [
+            {
+                bookingId: 'b-not-in',
+                workerId: 'w-1',
+                workerName: 'Not In Worker',
+                projectName: 'House Remodel',
+                projectId: 'proj-1',
+                status: 'Not_Clocked_In',
+            },
+            {
+                bookingId: 'b-clocked-in',
+                workerId: 'w-2',
+                workerName: 'Active Worker',
+                projectName: 'House Remodel',
+                projectId: 'proj-1',
+                status: 'Clocked_In',
+                clockInTime: '2026-12-04T09:00:00Z',
+            },
+        ];
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={mockWorkers}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={true}
+                companyName="Hello Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        expect(screen.queryByRole('button', { name: /Approve Timesheet/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Timesheets$/i })).not.toBeInTheDocument();
+    });
+
+    it('shows "Approve Timesheet" button after worker clocks out (Pending_Verification)', () => {
+        const mockCompletedWorker: any = {
+            bookingId: 'b-done',
+            workerId: 'w-3',
+            workerName: 'Paul Hello',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            status: 'Pending_Verification',
+            clockInTime: '2026-12-04T09:21:00Z',
+            clockOutTime: '2026-12-04T13:21:00Z',
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockCompletedWorker]}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={true}
+                companyName="Hello Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        expect(screen.getByRole('button', { name: /Approve Timesheet/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Timesheets$/i })).not.toBeInTheDocument();
+    });
 });

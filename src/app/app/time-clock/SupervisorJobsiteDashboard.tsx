@@ -1188,15 +1188,17 @@ export function SupervisorJobsiteDashboard({
                                                 </Button>
                                             )}
 
-                                            {/* In-page Timesheets Modal trigger */}
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
-                                                className="text-xs text-primary h-8 gap-1"
-                                                onClick={() => setTimesheetModalEntry(w)}
-                                            >
-                                                <FileText size={12} /> Timesheets
-                                            </Button>
+                                            {/* In-page Approve Timesheet Modal trigger (only after worker clocks out) */}
+                                            {!isClockedIn && (w.status === 'Pending_Verification' || Boolean(w.clockOutTime)) && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="text-xs text-primary h-8 gap-1"
+                                                    onClick={() => setTimesheetModalEntry(w)}
+                                                >
+                                                    <FileText size={12} /> Approve Timesheet
+                                                </Button>
+                                            )}
                                         </div>
                                     </CardContent>
                                 </Card>
