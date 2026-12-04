@@ -281,4 +281,60 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
         expect(screen.getByRole('button', { name: /Approve Timesheet/i })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Timesheets$/i })).not.toBeInTheDocument();
     });
+
+    it('renders Approve Timesheet modal top section and Shift Details summary cards cleanly', () => {
+        const mockCompletedWorker: any = {
+            bookingId: 'b-modal-top',
+            workerId: 'w-3',
+            workerName: 'Paul Hello',
+            workerEmail: 'hello.smartbench@gmail.com',
+            projectName: 'House Remodel',
+            projectId: 'proj-1',
+            projectAddress: '17450 Gerdine Path, Lakeville, MN 55044, USA',
+            lenderCompanyName: 'Hello Construction',
+            shiftStartTime: '09:21:00',
+            shiftEndTime: '13:21:00',
+            totalBreakMinutes: 16,
+            breakPolicy: {
+                break_required_after_hours: 4,
+                break_duration_minutes: 15,
+                break_is_paid: false,
+                lunch_required_after_hours: 6,
+                lunch_duration_minutes: 30,
+                lunch_is_paid: false,
+            },
+            status: 'Pending_Verification',
+            clockInTime: '2026-12-03T15:21:00Z',
+            clockOutTime: '2026-12-03T19:21:00Z',
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockCompletedWorker]}
+                projects={[{ id: 'proj-1', name: 'House Remodel' }]}
+                supervisorOnSite={true}
+                companyName="Peter Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /Approve Timesheet/i }));
+
+        expect(screen.getByText('Hello Construction')).toBeInTheDocument();
+        expect(screen.queryByText('hello.smartbench@gmail.com')).not.toBeInTheDocument();
+        expect(screen.queryByText('Perspective')).not.toBeInTheDocument();
+        expect(screen.queryByText('Borrowed Worker')).not.toBeInTheDocument();
+        expect(screen.queryByText('Lending Contractor')).not.toBeInTheDocument();
+        expect(screen.getByText('17450 Gerdine Path')).toBeInTheDocument();
+        expect(screen.getByText('Lakeville, MN 55044')).toBeInTheDocument();
+
+        // Shift Details 3 summary cards
+        expect(screen.getByText('Shift Schedule')).toBeInTheDocument();
+        expect(screen.getByText('Scheduled Hours')).toBeInTheDocument();
+        expect(screen.getByText('Actual Hours')).toBeInTheDocument();
+        expect(screen.getByText('3.75')).toBeInTheDocument();
+        expect(screen.getByText('.25')).toBeInTheDocument();
+        expect(screen.getByText('3.73')).toBeInTheDocument();
+        expect(screen.getByText('.27')).toBeInTheDocument();
+    });
 });

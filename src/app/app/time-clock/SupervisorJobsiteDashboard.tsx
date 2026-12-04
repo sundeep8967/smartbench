@@ -28,6 +28,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
+import { splitProjectAddress } from "@/lib/utils/format-location";
+import { calcScheduledBreakBreakdown, calcBillableAndNonBillableFromElapsed } from "@/lib/utils/break-policy";
 
 export interface SupervisorJobsiteWorker {
     bookingId: string;
@@ -1245,7 +1247,7 @@ export function SupervisorJobsiteDashboard({
                                                 {timesheetModalEntry.workerName}
                                             </DialogTitle>
                                             <DialogDescription className="text-xs text-text-tertiary">
-                                                {timesheetModalEntry.workerEmail || "Dispatched Worker"}
+                                                {timesheetModalEntry.lenderCompanyName || "Lending Company"}
                                             </DialogDescription>
                                         </div>
                                     </div>
@@ -1274,8 +1276,17 @@ export function SupervisorJobsiteDashboard({
                                 {/* Assignment Meta */}
                                 <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                                     <div>
-                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Perspective</p>
-                                        <p className="text-sm font-semibold text-gray-900 mt-0.5">Borrowed Worker</p>
+                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Project</p>
+                                        <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.projectName}</p>
+                                        {timesheetModalEntry.projectAddress && (() => {
+                                            const { street, cityStateZip } = splitProjectAddress({ address: timesheetModalEntry.projectAddress });
+                                            return (
+                                                <div className="text-xs text-text-tertiary mt-0.5 leading-snug">
+                                                    <p>{street}</p>
+                                                    {cityStateZip && <p>{cityStateZip}</p>}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
                                     <div>
                                         <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Date</p>
@@ -1284,17 +1295,6 @@ export function SupervisorJobsiteDashboard({
                                                 ? new Date(timesheetModalEntry.clockInTime).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
                                                 : "Today"}
                                         </p>
-                                    </div>
-                                    <div>
-                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Project</p>
-                                        <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.projectName}</p>
-                                        {timesheetModalEntry.projectAddress && (
-                                            <p className="text-xs text-text-tertiary mt-0.5 truncate">{timesheetModalEntry.projectAddress}</p>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <p className="text-[11px] font-semibold text-text-tertiary uppercase tracking-wider">Lending Contractor</p>
-                                        <p className="text-sm font-medium text-gray-900 mt-0.5">{timesheetModalEntry.lenderCompanyName || "Lending Company"}</p>
                                     </div>
                                 </div>
 
@@ -1307,30 +1307,75 @@ export function SupervisorJobsiteDashboard({
                                         </h4>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
-                                            <div className="flex justify-between items-center text-xs py-0.5">
-                                                <span className="font-bold text-slate-800">Start</span>
-                                                <span className="font-bold text-slate-900">{format12h(timesheetModalEntry.shiftStartTime)}</span>
+                                    {(() => {
+                                        const scheduledShiftHours = calcShiftHours(timesheetModalEntry.shiftStartTime, timesheetModalEntry.shiftEndTime);
+                                        const {
+                                            scheduledBillableMins,
+                                            scheduledNonBillableMins,
+                                        } = calcScheduledBreakBreakdown(scheduledShiftHours, timesheetModalEntry.breakPolicy);
+
+                                        const actualElapsedMins = (timesheetModalEntry.clockInTime && timesheetModalEntry.clockOutTime)
+                                            ? Math.max(0, Math.round((new Date(timesheetModalEntry.clockOutTime).getTime() - new Date(timesheetModalEntry.clockInTime).getTime()) / 60000))
+                                            : 0;
+                                        const {
+                                            billableMinutes: actualBillableMins,
+                                            nonBillableMinutes: actualNonBillableMins,
+                                        } = calcBillableAndNonBillableFromElapsed({
+                                            elapsedMinutes: actualElapsedMins,
+                                            totalBreakMinutes: timesheetModalEntry.totalBreakMinutes || 0,
+                                            scheduledHours: scheduledShiftHours,
+                                            policy: timesheetModalEntry.breakPolicy,
+                                            notes: timesheetModalEntry.notes,
+                                        });
+
+                                        const formatSummaryHours = (h: number) => {
+                                            const rounded = Math.round(h * 100) / 100;
+                                            if (rounded <= 0) return "0";
+                                            if (Number.isInteger(rounded)) return String(rounded);
+                                            const str = String(rounded);
+                                            return str.startsWith("0.") ? str.slice(1) : str;
+                                        };
+
+                                        return (
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
+                                                    <p className="text-xs font-bold text-slate-900 text-center mb-1.5">Shift Schedule</p>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>Start</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{format12h(timesheetModalEntry.shiftStartTime)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>End</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{format12h(timesheetModalEntry.shiftEndTime)}</span>
+                                                    </div>
+                                                </div>
+
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
+                                                    <p className="text-xs font-bold text-slate-900 text-center mb-1.5">Scheduled Hours</p>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>Billable Hours:</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{formatSummaryHours(scheduledBillableMins / 60)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>Non-Billable Hours:</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{formatSummaryHours(scheduledNonBillableMins / 60)}</span>
+                                                    </div>
+                                                </div>
+
+                                                <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 flex flex-col justify-center">
+                                                    <p className="text-xs font-bold text-slate-900 text-center mb-1.5">Actual Hours</p>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>Billable Hours:</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{formatSummaryHours(actualBillableMins / 60)}</span>
+                                                    </div>
+                                                    <div className="flex justify-between items-center text-xs py-0.5 text-slate-700">
+                                                        <span>Non-Billable Hours:</span>
+                                                        <span className="font-medium text-slate-900 tabular-nums">{formatSummaryHours(actualNonBillableMins / 60)}</span>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div className="flex justify-between items-center text-xs py-0.5">
-                                                <span className="font-bold text-slate-800">End</span>
-                                                <span className="font-bold text-slate-900">{format12h(timesheetModalEntry.shiftEndTime)}</span>
-                                            </div>
-                                        </div>
-                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
-                                            <p className="text-xs font-bold text-slate-800">Scheduled Hours</p>
-                                            <p className="text-sm font-bold text-[#2563eb] mt-1">
-                                                {calcShiftHours(timesheetModalEntry.shiftStartTime, timesheetModalEntry.shiftEndTime).toFixed(1)} hrs
-                                            </p>
-                                        </div>
-                                        <div className="bg-[#f8fafc] border border-[#e2e8f0] rounded-xl p-3 text-center flex flex-col justify-center">
-                                            <p className="text-xs font-medium text-[#3b82f6]">Break Deductions</p>
-                                            <p className="text-sm font-bold text-[#1e3a8a] mt-1">
-                                                {timesheetModalEntry.totalBreakMinutes || 0} mins
-                                            </p>
-                                        </div>
-                                    </div>
+                                        );
+                                    })()}
 
                                     {/* Shift Event Times Table */}
                                     <div className="w-full text-xs border-t border-slate-100 pt-3">
