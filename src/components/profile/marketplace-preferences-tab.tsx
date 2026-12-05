@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
+import { YesNoSwitch } from "@/components/ui/switch";
 import { updateMarketplacePreferencesAction } from "@/app/app/settings/actions";
 import { Navigation, Clock, Wrench, Info, Save, Loader2, Zap, CalendarDays, ShieldCheck, FileText, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -679,17 +680,11 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                 </div>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => handleToggleSameDay(!sameDayOptIn)}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer shrink-0 ml-4 ${
-                                sameDayOptIn ? "bg-primary" : "bg-gray-300"
-                            }`}
-                        >
-                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                sameDayOptIn ? "translate-x-6" : "translate-x-1"
-                            }`} />
-                        </button>
+                        <YesNoSwitch
+                            checked={sameDayOptIn}
+                            onCheckedChange={(v) => handleToggleSameDay(v)}
+                            className="ml-4"
+                        />
                     </div>
 
                     {/* ── Inline disable-confirm prompt ── */}
@@ -804,17 +799,10 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                             {/* Show Advanced Settings Toggle */}
                             <div className="flex items-center justify-end gap-3 pt-1">
                                 <span className="text-xs font-semibold text-gray-700">Show Advanced Settings</span>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAdvancedNotice(!showAdvancedNotice)}
-                                    className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none cursor-pointer shrink-0 ${
-                                        showAdvancedNotice ? "bg-primary" : "bg-gray-300"
-                                    }`}
-                                >
-                                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                                        showAdvancedNotice ? "translate-x-5" : "translate-x-1"
-                                    }`} />
-                                </button>
+                                <YesNoSwitch
+                                    checked={showAdvancedNotice}
+                                    onCheckedChange={(v) => setShowAdvancedNotice(v)}
+                                />
                             </div>
 
                             {/* Advanced Settings Content */}
@@ -937,17 +925,11 @@ export function MarketplacePreferencesTab({ targetUserId, initialData, onDirtyCh
                                 </div>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => handleToggleLongTerm(!longTermEligible)}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer shrink-0 ml-4 ${
-                                longTermEligible ? "bg-primary" : "bg-gray-300"
-                            }`}
-                        >
-                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                longTermEligible ? "translate-x-6" : "translate-x-1"
-                            }`} />
-                        </button>
+                        <YesNoSwitch
+                            checked={longTermEligible}
+                            onCheckedChange={(v) => handleToggleLongTerm(v)}
+                            className="ml-4"
+                        />
                     </div>
 
                     {/* ── Inline disable-confirm prompt ── */}

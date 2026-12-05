@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui/use-toast";
+import { YesNoSwitch } from "@/components/ui/switch";
 import { getWorkerRolesAction, saveWorkerRolesAction } from "@/app/app/settings/actions";
 import { Button } from "@/components/ui/button";
 import { Award, Landmark, ScrollText, GraduationCap, Tractor, ShieldAlert, Loader2, X, Info, Plus, Sparkles } from "lucide-react";
@@ -464,36 +465,10 @@ export function CredentialsProfileTab({ targetUserId, onDirtyChange, onSaveSucce
                                 <span className="text-sm font-bold text-gray-900">
                                     Do you hold any of the Recommended Credentials shown below?
                                 </span>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={holdsRecommendedCredentials}
-                                    onClick={() => {
-                                        setHoldsRecommendedCredentials((prev) => !prev);
-                                    }}
-                                    className={`relative inline-flex h-7 w-16 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
-                                        holdsRecommendedCredentials ? "bg-slate-400" : "bg-slate-300"
-                                    }`}
-                                >
-                                    {/* Text embedded in toggle track */}
-                                    <span
-                                        aria-hidden="true"
-                                        className={`absolute text-[11px] font-bold tracking-wider select-none uppercase transition-opacity duration-200 ${
-                                            holdsRecommendedCredentials
-                                                ? "left-2 text-white opacity-100"
-                                                : "right-2 text-slate-600 opacity-100"
-                                        }`}
-                                    >
-                                        {holdsRecommendedCredentials ? "Yes" : "No"}
-                                    </span>
-                                    {/* White knob */}
-                                    <span
-                                        aria-hidden="true"
-                                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition-transform duration-200 ease-in-out ${
-                                            holdsRecommendedCredentials ? "translate-x-10" : "translate-x-1"
-                                        }`}
-                                    />
-                                </button>
+                                <YesNoSwitch
+                                    checked={holdsRecommendedCredentials}
+                                    onCheckedChange={() => setHoldsRecommendedCredentials((prev) => !prev)}
+                                />
                             </div>
 
                             {/* Required group — mandatory for defined roles */}

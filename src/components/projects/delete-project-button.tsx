@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, cloneElement, isValidElement } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Trash2, X } from "lucide-react";
 import {
@@ -20,15 +20,24 @@ export function DeleteProjectButton({ projectId, trigger }: { projectId: string,
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
     const router = useRouter();
+    const pathname = usePathname();
     const { toast } = useToast();
 
     const handleDelete = async () => {
         setLoading(true);
         try {
-            await deleteProjectAction(projectId);
+            const res = await deleteProjectAction(projectId);
+            if (res?.error) {
+                toast({ title: "Cannot Delete Project", description: res.error, variant: "destructive" });
+                return;
+            }
             toast({ title: "Project Deleted", description: "The project has been successfully removed." });
             setOpen(false);
-            router.refresh();
+            if (pathname?.includes(`/app/projects/${projectId}`)) {
+                router.push("/app/projects");
+            } else {
+                router.refresh();
+            }
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
         } finally {
