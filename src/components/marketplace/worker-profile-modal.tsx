@@ -2555,7 +2555,7 @@ export function WorkerProfileModal({
                                                 if (earliestSameDayArrival && hasTodaySelected) {
                                                     if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                         if (hasTodaySelected) return false;
-                                                    } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                    } else if (totalM < (t === startTime ? earliestSameDayArrival.rawArrivalMinutes : earliestSameDayArrival.arrivalMinutes)) {
                                                         return false;
                                                     }
                                                 }
@@ -2998,7 +2998,7 @@ export function WorkerProfileModal({
                                                                             if (earliestSameDayArrival && isDateToday(dateStr)) {
                                                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                                                     return false;
-                                                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                                                } else if (totalM < (t === shiftInfo.startTime ? earliestSameDayArrival.rawArrivalMinutes : earliestSameDayArrival.arrivalMinutes)) {
                                                                                     return false;
                                                                                 }
                                                                             }

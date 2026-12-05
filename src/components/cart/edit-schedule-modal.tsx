@@ -591,7 +591,7 @@ export function EditScheduleModal({
         if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
             isViolated = true;
         } else {
-            isViolated = totalM < earliestSameDayArrival.arrivalMinutes;
+            isViolated = totalM < earliestSameDayArrival.rawArrivalMinutes;
         }
         if (!isViolated && shiftOverrides) {
             for (const d of selectedDates) {
@@ -607,7 +607,7 @@ export function EditScheduleModal({
                         const cp = customMatch[3].toUpperCase();
                         if (cp === "PM" && ch < 12) ch += 12;
                         if (cp === "AM" && ch === 12) ch = 0;
-                        if (ch * 60 + cmins < earliestSameDayArrival.arrivalMinutes) {
+                        if (ch * 60 + cmins < earliestSameDayArrival.rawArrivalMinutes) {
                             isViolated = true;
                             break;
                         }
@@ -1247,7 +1247,7 @@ export function EditScheduleModal({
                                             if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                     if (hasTodaySelected) return false;
-                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                } else if (totalM < (t === startTime ? earliestSameDayArrival.rawArrivalMinutes : earliestSameDayArrival.arrivalMinutes)) {
                                                     return false;
                                                 }
                                             }
@@ -1288,7 +1288,7 @@ export function EditScheduleModal({
                                     <div>
                                         <p className="font-bold text-[11px] text-amber-950">Allowable Start Time Notice</p>
                                         <p className="text-[10.5px] text-amber-800 leading-normal">
-                                            Shift start time ({startTime}) is earlier than earliest allowable start time ({earliestSameDayArrival.formattedArrival}) considering 30-min SLA and {earliestSameDayArrival.noticeHours}h same-day notice.
+                                            Shift start time ({startTime}) is earlier than earliest allowable start time ({earliestSameDayArrival.formattedRawArrival}) considering 30-min SLA and {earliestSameDayArrival.noticeHours}h same-day notice.
                                         </p>
                                     </div>
                                 </div>
@@ -1559,7 +1559,7 @@ export function EditScheduleModal({
                                                                             if (earliestSameDayArrival && isDateToday(dateStr)) {
                                                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                                                     return false;
-                                                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
+                                                                                } else if (totalM < (t === shiftInfo.startTime ? earliestSameDayArrival.rawArrivalMinutes : earliestSameDayArrival.arrivalMinutes)) {
                                                                                     return false;
                                                                                 }
                                                                             }
