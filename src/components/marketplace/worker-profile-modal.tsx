@@ -2447,8 +2447,7 @@ export function WorkerProfileModal({
                             {/* Automated Short-Notice Indicator */}
                             {isShortNoticeApplied && (
                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 animate-in fade-in duration-150">
-                                    <Zap size={14} className="text-amber-600 shrink-0 fill-amber-500" />
-                                    <span>⚡ Short-Notice Dispatch applied</span>
+                                    <span>Short-Notice Booking Activated</span>
                                 </div>
                             )}
 

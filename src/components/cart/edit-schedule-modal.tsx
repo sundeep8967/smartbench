@@ -1475,8 +1475,7 @@ export function EditScheduleModal({
                         {/* Short Notice Alert */}
                         {isShortNoticeApplied && (
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">
-                                <Zap size={13} className="text-amber-600 shrink-0 fill-amber-500" />
-                                <span>⚡ Short-Notice Dispatch applied</span>
+                                <span>Short-Notice Booking Activated</span>
                             </div>
                         )}
 
