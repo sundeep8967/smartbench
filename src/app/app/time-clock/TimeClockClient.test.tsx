@@ -1537,4 +1537,52 @@ describe('TimeClockClient', () => {
         fireEvent(window, new Event('focus'));
         expect(screen.getByText('Hours This Shift')).toBeInTheDocument();
     });
+
+    it('shows State A (No Scheduled Shifts) when shift is > 16 hours away, and State B (Next Scheduled Shift) within 16 hours', () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const fmtDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const fmtTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+
+        // Case 1: Shift starts 20 hours from now (> 16h) -> State A
+        const farStart = new Date(now.getTime() + 20 * 60 * 60 * 1000);
+        const farEnd = new Date(farStart.getTime() + 8 * 60 * 60 * 1000);
+        const { unmount } = render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: fmtDate(farStart),
+                    end_date: fmtDate(farEnd),
+                    shift_start_time: fmtTime(farStart),
+                    shift_end_time: fmtTime(farEnd),
+                }}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+        expect(screen.getByText('No Scheduled Shifts')).toBeInTheDocument();
+        unmount();
+
+        // Case 2: Shift starts 10 hours from now (between 16h and 1h) -> State B
+        const nearStart = new Date(now.getTime() + 10 * 60 * 60 * 1000);
+        const nearEnd = new Date(nearStart.getTime() + 8 * 60 * 60 * 1000);
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: fmtDate(nearStart),
+                    end_date: fmtDate(nearEnd),
+                    shift_start_time: fmtTime(nearStart),
+                    shift_end_time: fmtTime(nearEnd),
+                }}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+        expect(screen.getByText('Next Scheduled Shift')).toBeInTheDocument();
+    });
 });

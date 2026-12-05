@@ -57,13 +57,13 @@ export default async function TimeClockPage({
     })();
 
     const past14h = new Date(now.getTime() - 14 * 60 * 60 * 1000);
-    const future14h = new Date(now.getTime() + 14 * 60 * 60 * 1000);
+    const future16h = new Date(now.getTime() + 16 * 60 * 60 * 1000);
     const candidateDates = new Set<string>();
     candidateDates.add(localDateStr);
     candidateDates.add(toUtcDateStr(now));
     candidateDates.add(toUtcDateStr(past14h));
-    candidateDates.add(toUtcDateStr(future14h));
-    for (const t of [past14h, now, future14h]) {
+    candidateDates.add(toUtcDateStr(future16h));
+    for (const t of [past14h, now, future16h]) {
         try {
             candidateDates.add(new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(t));
         } catch {
