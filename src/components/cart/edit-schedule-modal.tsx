@@ -434,8 +434,8 @@ export function EditScheduleModal({
         const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const rawArrivalMinutes = arrH24 * 60 + arrM;
-        // Ceil to next 30-minute interval so allowable arrival always matches a discrete dropdown option
-        const arrivalMinutes = Math.min(24 * 60, Math.ceil(rawArrivalMinutes / 30) * 30);
+        // Ceil to next 30-minute interval with a 10-minute checkout buffer so the selected slot won't expire mid-checkout
+        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 10) / 30) * 30);
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         // Formatted 12-hour arrival display (matching the 30-min rounded arrival slot)
@@ -1225,7 +1225,7 @@ export function EditScheduleModal({
                                     </SelectTrigger>
                                     <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
                                         {(() => {
-                                            const rawOpts = Array.from({ length: 48 }, (_, i) => {
+                                            return Array.from({ length: 48 }, (_, i) => {
                                                 const totalMinutes = i * 30;
                                                 const h24 = Math.floor(totalMinutes / 60);
                                                 const m = totalMinutes % 60;
@@ -1233,27 +1233,6 @@ export function EditScheduleModal({
                                                 const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                 return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
                                             });
-                                            if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
-                                                if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
-                                                    const exactTime = earliestSameDayArrival.formattedRawArrival;
-                                                    if (!rawOpts.includes(exactTime)) {
-                                                        rawOpts.push(exactTime);
-                                                    }
-                                                }
-                                            }
-                                            const parseM = (tStr: string) => {
-                                                if (!tStr) return 0;
-                                                const parts = tStr.trim().split(":");
-                                                if (parts.length < 2) return 0;
-                                                let h = parseInt(parts[0], 10);
-                                                const m = parseInt(parts[1], 10) || 0;
-                                                const ampm = tStr.includes("PM") ? "PM" : "AM";
-                                                if (ampm === "PM" && h < 12) h += 12;
-                                                if (ampm === "AM" && h === 12) h = 0;
-                                                return h * 60 + m;
-                                            };
-                                            rawOpts.sort((a, b) => parseM(a) - parseM(b));
-                                            return rawOpts;
                                         })().filter((t) => {
                                             const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
                                             if (!matchT) return true;
@@ -1268,7 +1247,7 @@ export function EditScheduleModal({
                                             if (earliestSameDayArrival && (hasTodaySelected || selectedDates.length === 0)) {
                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                     if (hasTodaySelected) return false;
-                                                } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
+                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
                                                     return false;
                                                 }
                                             }

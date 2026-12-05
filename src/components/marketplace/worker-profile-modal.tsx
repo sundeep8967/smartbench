@@ -429,8 +429,8 @@ export function WorkerProfileModal({
         const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const rawArrivalMinutes = arrH24 * 60 + arrM;
-        // Ceil to next 30-minute interval so the allowable arrival always matches a discrete dropdown option
-        const arrivalMinutes = Math.min(24 * 60, Math.ceil(rawArrivalMinutes / 30) * 30);
+        // Ceil to next 30-minute interval with a 10-minute checkout buffer so the selected slot won't expire mid-checkout
+        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 10) / 30) * 30);
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         // Formatted 12-hour arrival display for raw unrounded time (e.g. "07:31 PM")
@@ -2503,7 +2503,7 @@ export function WorkerProfileModal({
                                         </SelectTrigger>
                                         <SelectContent className="z-[1000] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
                                             {(() => {
-                                                const rawOpts = Array.from({ length: 48 }, (_, i) => {
+                                                return Array.from({ length: 48 }, (_, i) => {
                                                     const totalMinutes = i * 30;
                                                     const h24 = Math.floor(totalMinutes / 60);
                                                     const m = totalMinutes % 60;
@@ -2511,16 +2511,6 @@ export function WorkerProfileModal({
                                                     const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                     return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
                                                 });
-                                                if (earliestSameDayArrival && hasTodaySelected) {
-                                                    if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
-                                                        const exactTime = earliestSameDayArrival.formattedRawArrival;
-                                                        if (!rawOpts.includes(exactTime)) {
-                                                            rawOpts.push(exactTime);
-                                                        }
-                                                    }
-                                                }
-                                                rawOpts.sort((a, b) => (parseTimeToMinutes(a) ?? 0) - (parseTimeToMinutes(b) ?? 0));
-                                                return rawOpts;
                                             })().filter((t) => {
                                                 // Constrain options within worker window and project operating window
                                                 const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -2565,7 +2555,7 @@ export function WorkerProfileModal({
                                                 if (earliestSameDayArrival && hasTodaySelected) {
                                                     if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                         if (hasTodaySelected) return false;
-                                                    } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
+                                                    } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
                                                         return false;
                                                     }
                                                 }
@@ -2960,7 +2950,7 @@ export function WorkerProfileModal({
                                                                     </SelectTrigger>
                                                                     <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
                                                                         {(() => {
-                                                                            const rawOpts = Array.from({ length: 48 }, (_, i) => {
+                                                                            return Array.from({ length: 48 }, (_, i) => {
                                                                                 const totalMinutes = i * 30;
                                                                                 const h24 = Math.floor(totalMinutes / 60);
                                                                                 const m = totalMinutes % 60;
@@ -2968,16 +2958,6 @@ export function WorkerProfileModal({
                                                                                 const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
                                                                                 return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
                                                                             });
-                                                                            if (earliestSameDayArrival && isDateToday(dateStr)) {
-                                                                                if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
-                                                                                    const exactTime = earliestSameDayArrival.formattedRawArrival;
-                                                                                    if (!rawOpts.includes(exactTime)) {
-                                                                                        rawOpts.push(exactTime);
-                                                                                    }
-                                                                                }
-                                                                            }
-                                                                            rawOpts.sort((a, b) => (parseTimeToMinutes(a) ?? 0) - (parseTimeToMinutes(b) ?? 0));
-                                                                            return rawOpts;
                                                                         })().filter((t) => {
                                                                             const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
                                                                             if (!matchT) return true;
@@ -3018,7 +2998,7 @@ export function WorkerProfileModal({
                                                                             if (earliestSameDayArrival && isDateToday(dateStr)) {
                                                                                 if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                                                                                     return false;
-                                                                                } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
+                                                                                } else if (totalM < earliestSameDayArrival.arrivalMinutes) {
                                                                                     return false;
                                                                                 }
                                                                             }
