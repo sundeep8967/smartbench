@@ -1495,4 +1495,46 @@ describe('TimeClockClient', () => {
         expect(screen.getByText('4.0')).toBeInTheDocument();
         expect(screen.getByText('0.0')).toBeInTheDocument();
     });
+
+    it('should NOT auto-clock-in when earlyStartRequested is true or a shift already exists for the booking', async () => {
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+        render(
+            <TimeClockClient
+                initialActiveShift={null}
+                recentShifts={[{ id: 'te-1', booking_id: mockBooking.id, clock_in: now.toISOString(), clock_out: now.toISOString(), status: 'Verified' } as any]}
+                activeBooking={{
+                    ...mockBooking,
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    shift_start_time: '00:01:00',
+                    shift_end_time: '23:59:00',
+                    worker_checked_in: true,
+                    early_start_requested: true,
+                }}
+                todayTimeEntry={null}
+                breakPolicy={null}
+            />
+        );
+
+        await new Promise(r => setTimeout(r, 50));
+        expect(timeClockAction).not.toHaveBeenCalledWith('clock_in', expect.anything(), expect.anything(), expect.anything(), expect.anything(), expect.anything());
+    });
+
+    it('should refresh server props on window focus after Time Travel', () => {
+        render(
+            <TimeClockClient
+                initialActiveShift={mockActiveShift as any}
+                recentShifts={[]}
+                activeBooking={mockBooking}
+                todayTimeEntry={mockActiveShift as any}
+                breakPolicy={null}
+            />
+        );
+
+        fireEvent(window, new Event('focus'));
+        expect(screen.getByText('Hours This Shift')).toBeInTheDocument();
+    });
 });

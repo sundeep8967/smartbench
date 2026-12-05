@@ -1452,9 +1452,44 @@ export default function TimeClockClient({
 
     // ─── Clock In / I'm Here handler ─────────────────────────────────────────
 
+    // Refresh server props when returning to the Time Clock tab/window (e.g. after God Mode Time Travel)
+    useEffect(() => {
+        const handleRefreshOnReturn = () => {
+            if (document.visibilityState === "visible") {
+                router.refresh();
+            }
+        };
+        const handleFocus = () => {
+            router.refresh();
+        };
+        document.addEventListener("visibilitychange", handleRefreshOnReturn);
+        window.addEventListener("focus", handleFocus);
+        return () => {
+            document.removeEventListener("visibilitychange", handleRefreshOnReturn);
+            window.removeEventListener("focus", handleFocus);
+        };
+    }, [router]);
+
+    // Prevent auto-clock-in from ever firing if a shift already started or completed today
+    useEffect(() => {
+        if (
+            initialActiveShift ||
+            todayTimeEntry ||
+            justClockedOut ||
+            completedShiftFallback ||
+            isShiftCompletedToday
+        ) {
+            autoClockInTriggeredRef.current = true;
+        }
+    }, [initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday]);
+
     // Auto clock-in at shift start if worker already checked in on-site ("I'm Here") and hasn't clocked in/out today
     useEffect(() => {
         const isAfterShiftStart = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired;
+        const hasExistingShiftForBooking = Boolean(
+            activeBooking?.id &&
+            recentShifts?.some((s: any) => s.booking_id === activeBooking.id)
+        );
         if (
             isCheckedInOnSite &&
             isAfterShiftStart &&
@@ -1464,6 +1499,8 @@ export default function TimeClockClient({
             !justClockedOut &&
             !completedShiftFallback &&
             !isShiftCompletedToday &&
+            !hasExistingShiftForBooking &&
+            !earlyStartRequested &&
             activeBooking?.id &&
             !autoClockInTriggeredRef.current
         ) {
@@ -1479,7 +1516,7 @@ export default function TimeClockClient({
             );
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday, activeBooking?.id]);
+    }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday, recentShifts, earlyStartRequested, activeBooking?.id]);
 
     const handleClockInClick = () => {
         if (!effectiveProjectId) {
