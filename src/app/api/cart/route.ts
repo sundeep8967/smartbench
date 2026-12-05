@@ -245,8 +245,9 @@ export async function GET(request: NextRequest) {
             }
         }
 
-        // Compute real per-worker total_bookings and total_shifts
+        // Compute real per-worker total_bookings, total_shifts, and reviews/ratings
         const workerStatsMap = new Map<string, { total_bookings: number; total_shifts: number }>();
+        const workerReviewsMap = new Map<string, { sum: number; count: number; texts: string[] }>();
         if (employeeIds.length > 0) {
             const [{ data: workerBookings }, { data: workerEntries }] = await Promise.all([
                 (adminSupabase.from('bookings') as any)
@@ -269,17 +270,44 @@ export async function GET(request: NextRequest) {
                 cur.total_shifts += 1;
                 workerStatsMap.set(te.user_id, cur);
             }
+
+            try {
+                const { data: reviewRows, error: revErr } = await (adminSupabase as any).from('worker_reviews')
+                    .select('worker_id, aggregate_rating, testimonial_text')
+                    .in('worker_id', employeeIds)
+                    .order('created_at', { ascending: false });
+                if (!revErr && Array.isArray(reviewRows)) {
+                    for (const r of reviewRows) {
+                        const cur = workerReviewsMap.get(r.worker_id) || { sum: 0, count: 0, texts: [] };
+                        if (r.aggregate_rating != null) {
+                            cur.sum += Number(r.aggregate_rating);
+                            cur.count += 1;
+                        }
+                        if (typeof r.testimonial_text === 'string' && r.testimonial_text.trim()) {
+                            cur.texts.push(r.testimonial_text.trim());
+                        }
+                        workerReviewsMap.set(r.worker_id, cur);
+                    }
+                }
+            } catch {
+                // worker_reviews optional if table is unavailable
+            }
         }
 
         // Map for frontend consistency
         const responseData = cartItems.map(item => {
             const wStats = workerStatsMap.get(item.worker_id) || { total_bookings: 0, total_shifts: 0 };
+            const wRevs = workerReviewsMap.get(item.worker_id) || { sum: 0, count: 0, texts: [] };
+            const computedWorkerRating = item.employee_profile?.overall_rating
+                ?? (wRevs.count > 0 ? Number((wRevs.sum / wRevs.count).toFixed(1)) : null);
             const avail = availabilityMap.get(item.worker_id) || null;
             const baseLender = lenderCompanyMap.get(item.worker_id) || null;
             const effectiveTierId = avail?.cancellation_tier_id || baseLender?.cancellation_tier_id || null;
             const tier = effectiveTierId ? tierMap.get(effectiveTierId) : null;
             const resolvedLender = baseLender ? {
                 ...baseLender,
+                rating: baseLender.rating ?? computedWorkerRating,
+                reviews: Array.isArray(baseLender.reviews) ? baseLender.reviews : wRevs.texts,
                 cancellation_tier_id: effectiveTierId,
                 cancellation_tier_name: tier?.name || baseLender.cancellation_tier_name || null,
                 min_notice_hours: tier?.min_notice_hours ?? baseLender.min_notice_hours ?? null,
@@ -299,6 +327,8 @@ export async function GET(request: NextRequest) {
                     ...(item.employee_profile || {}),
                     total_bookings: wStats.total_bookings,
                     total_shifts: wStats.total_shifts,
+                    rating: computedWorkerRating,
+                    reviews: wRevs.texts,
                 },
                 employee_roles: workerRolesMap.get(item.worker_id) || [],
                 worker_availability: avail,
