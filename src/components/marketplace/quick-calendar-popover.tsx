@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { computeEarliestPossibleArrival, SlaConfig } from "@/lib/services/sla";
 
 interface QuickCalendarPopoverProps {
     workerName: string;
@@ -13,6 +14,15 @@ interface QuickCalendarPopoverProps {
     endDate?: string | null;
     variant?: "button" | "icon";
     sameDayOptIn?: boolean;
+    lenderBusinessHoursStart?: string | null;
+    lenderBusinessHoursEnd?: string | null;
+    lenderQuietHoursStart?: string | null;
+    lenderQuietHoursEnd?: string | null;
+    lenderTimezone?: string | null;
+    sameDayNoticeHours?: number | null;
+    earliestStartTime?: string | null;
+    latestEndTime?: string | null;
+    minimumShiftLengthHours?: number | null;
 }
 
 export function QuickCalendarPopover({
@@ -24,6 +34,15 @@ export function QuickCalendarPopover({
     endDate,
     variant = "button",
     sameDayOptIn = false,
+    lenderBusinessHoursStart,
+    lenderBusinessHoursEnd,
+    lenderQuietHoursStart,
+    lenderQuietHoursEnd,
+    lenderTimezone,
+    sameDayNoticeHours,
+    earliestStartTime,
+    latestEndTime,
+    minimumShiftLengthHours,
 }: QuickCalendarPopoverProps) {
     const [open, setOpen] = useState(false);
     const [viewDate, setViewDate] = useState(() => new Date());
@@ -50,23 +69,83 @@ export function QuickCalendarPopover({
         setViewDate(new Date(year, month + 1, 1));
     };
 
-    // Timezone-safe today string YYYY-MM-DD
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    // Timezone-safe today string YYYY-MM-DD in lender timezone
+    const now = new Date();
+    const tz = lenderTimezone || "America/Chicago";
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);
+    const [tY, tM, tD] = todayStr.split("-").map(Number);
+    const tmrw = new Date(Date.UTC(tY, tM - 1, tD + 1));
+    const tomorrowStr = `${tmrw.getUTCFullYear()}-${String(tmrw.getUTCMonth() + 1).padStart(2, "0")}-${String(tmrw.getUTCDate()).padStart(2, "0")}`;
+
+    const parseTimeToMins = (tStr?: string | null): number | null => {
+        if (!tStr) return null;
+        const [h, m] = tStr.trim().split(":").map(Number);
+        return isNaN(h) ? null : h * 60 + (m || 0);
+    };
+
+    const isSameDayAvailable = (() => {
+        if (!sameDayOptIn) return false;
+        const slaConfig: SlaConfig = {
+            businessHoursStart: (lenderBusinessHoursStart || "07:00").slice(0, 5),
+            businessHoursEnd: (lenderBusinessHoursEnd || "17:00").slice(0, 5),
+            quietHoursStart: (lenderQuietHoursStart || "20:00").slice(0, 5),
+            quietHoursEnd: (lenderQuietHoursEnd || "05:00").slice(0, 5),
+            timezone: tz,
+        };
+        const noticeHours = Number(sameDayNoticeHours ?? 1.5);
+        const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+        const arrDateStr = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(arrivalDate);
+        if (arrDateStr > todayStr) return false;
+
+        const eSlice = earliestStartTime?.slice(0, 5);
+        const lSlice = latestEndTime?.slice(0, 5);
+        const is24h = eSlice === "00:00" && (lSlice === "24:00" || lSlice === "00:00" || latestEndTime?.startsWith("24"));
+        const wLatestM = parseTimeToMins(latestEndTime);
+        if (wLatestM !== null && !is24h) {
+            const h24Parts = new Intl.DateTimeFormat("en-US", {
+                timeZone: tz,
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false,
+            }).formatToParts(arrivalDate);
+            const arrM = (Number(h24Parts.find(p => p.type === "hour")?.value ?? 0) % 24) * 60 + Number(h24Parts.find(p => p.type === "minute")?.value ?? 0);
+            const minShiftM = (minimumShiftLengthHours || 4) * 60;
+            if (arrM + minShiftM > wLatestM) return false;
+        }
+        return true;
+    })();
+
+    const isTomorrowDisabledForStandard = (() => {
+        if (sameDayOptIn) return false;
+        const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: tz,
+            hour: "numeric",
+            minute: "numeric",
+            hour12: false,
+        }).formatToParts(now);
+        const curM = (Number(parts.find(p => p.type === "hour")?.value ?? 0) % 24) * 60 + Number(parts.find(p => p.type === "minute")?.value ?? 0);
+        const bhEndM = parseTimeToMins((lenderBusinessHoursEnd || "17:00").slice(0, 5)) ?? (17 * 60);
+        return curM >= bhEndM;
+    })();
 
     // Formatted date string for lookup: YYYY-MM-DD
     const getDateStatus = (day: number): "past" | "blocked" | "available" => {
         const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        
+
         // All dates strictly in the past are disabled/neutral, never green
         if (dStr < todayStr) {
             return "past";
         }
 
-        // Today: if worker is not opted into same-day bookings, today is not eligible to be booked
-        // Treat it as past/neutral, never green
-        if (dStr === todayStr && !sameDayOptIn) {
-            return "past";
+        // Today: requires sameDayOptIn + Notification Hours / worker window check
+        if (dStr === todayStr) {
+            if (!sameDayOptIn) return "past";
+            if (!isSameDayAvailable) return "blocked";
+        }
+
+        // Tomorrow: if sameDayOptIn is false and past Business End, tomorrow is not eligible for Standard Booking
+        if (dStr === tomorrowStr && isTomorrowDisabledForStandard) {
+            return "blocked";
         }
 
         // If worker has no available dates marked, or date is not in available_dates, mark blocked

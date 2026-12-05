@@ -2083,10 +2083,9 @@ export function WorkerProfileModal({
             setCalendarStartDay(newStart);
         };
 
-        // Header label
+        // Header label: use the midpoint of the first visible week so leading spillover days (e.g. Nov 29-30) don't mislabel December as November
         const firstDay = weeks[0][0];
-        const lastDay = weeks[2][6];
-        const firstMonth = firstDay.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        const firstMonth = (weeks[0]?.[3] || firstDay).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
         return (
             <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-xs space-y-2">
