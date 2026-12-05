@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { WorkerProfileModal } from './worker-profile-modal';
 import { WorkerData } from './marketplace-worker-card';
+
+vi.mock('@/lib/contexts/AuthContext', () => ({
+    useAuth: () => ({
+        companyId: 'comp-borrower-1',
+    }),
+}));
 
 // Mock CartContext and Toast
 vi.mock('@/lib/contexts/CartContext', () => ({
@@ -71,7 +77,26 @@ const mockWorker: WorkerData = {
 };
 
 describe('WorkerProfileModal Component', () => {
-    it('renders split pane with vetting tabs and sticky booking rail', () => {
+    beforeEach(() => {
+        Element.prototype.scrollIntoView = vi.fn();
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                projects: [
+                    { id: 'proj-1', name: 'Downtown Office', address: '123 Main St', zip_code: '55401' },
+                ],
+            }),
+        }));
+    });
+
+    const selectFirstProject = async () => {
+        const projectTrigger = screen.getAllByRole('combobox')[0];
+        fireEvent.click(projectTrigger);
+        const projectOption = await screen.findByText(/Downtown Office/);
+        fireEvent.click(projectOption);
+    };
+
+    it('renders split pane with vetting tabs and progressive sticky booking rail (only Step 1 initially)', async () => {
         render(
             <WorkerProfileModal
                 worker={mockWorker}
@@ -95,13 +120,19 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('Earliest Start Time')).toBeDefined();
         expect(screen.getByText('Latest End Time')).toBeDefined();
 
-        // 1. Select Project & 2. Select Booking Structure
+        // Initially ONLY 1. Select Project is visible; Steps 2, 3, 4, 5 are hidden
         expect(screen.getByText('1. Select Project')).toBeDefined();
-        expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
+        expect(screen.getByText('Select a project above')).toBeDefined();
+        expect(screen.queryByText('2. Select Booking Structure')).toBeNull();
+        expect(screen.queryByText('3. Shift Details')).toBeNull();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
 
-        // 5. Select Scope of Work with "Select One" placeholder by default
-        expect(screen.getAllByText('5. Select Scope of Work').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Select One').length).toBe(4);
+        // Selecting a project reveals Step 2 only
+        await selectFirstProject();
+        expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
+        expect(screen.getByText('Select a booking structure above')).toBeDefined();
+        expect(screen.queryByText('3. Shift Details')).toBeNull();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
     });
 
     it('switches between vetting tabs', () => {
@@ -163,14 +194,23 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('New Construction 1+ yrs')).toBeDefined();
     });
 
-    it('handles Fixed Dates selection, displays Shift Details and estimates total after Scope of Work is selected', () => {
+    it('handles Fixed Dates selection, displays Shift Details and reveals Step 5 after date selection', async () => {
+        const now = new Date();
+        const futureDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+        const y = futureDate.getFullYear();
+        const m = String(futureDate.getMonth() + 1).padStart(2, '0');
+        const d = String(futureDate.getDate()).padStart(2, '0');
+        const futureStr = `${y}-${m}-${d}`;
+
         render(
             <WorkerProfileModal
-                worker={mockWorker}
+                worker={{ ...mockWorker, available_dates: [futureStr] }}
                 isOpen={true}
                 onClose={vi.fn()}
             />
         );
+
+        await selectFirstProject();
 
         // Step 1 Project and Step 2 Booking Structure are visible
         expect(screen.getByText('1. Select Project')).toBeDefined();
@@ -181,18 +221,22 @@ describe('WorkerProfileModal Component', () => {
         const fixedBtn = screen.getAllByText('Fixed Dates')[0];
         fireEvent.click(fixedBtn);
 
-        // Steps 3 & 4 become visible
+        // Steps 3 & 4 become visible; Step 5 waits until a date is selected
         expect(screen.getByText('3. Shift Details')).toBeDefined();
         expect(screen.getByText('Proposed Shift Details')).toBeDefined();
         expect(screen.getByText('Paid Break Time')).toBeDefined();
         expect(screen.getByText('Unpaid Break Time')).toBeDefined();
         expect(screen.getByText('4. Select Dates (Click to add/remove)')).toBeDefined();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
 
-        // Step 5 Scope of Work is also visible
+        // Select a date to reveal Step 5 Scope of Work & Step 6 Summary
+        const dateBtn = screen.getByTitle(`Available: ${futureStr}`);
+        fireEvent.click(dateBtn);
         expect(screen.getByText('5. Select Scope of Work')).toBeDefined();
+        expect(screen.getByText('6. Summary')).toBeDefined();
     });
 
-    it('enforces Ongoing guardrail: requires at least 7 available days out of 10 business days', () => {
+    it('enforces Ongoing guardrail: requires at least 7 available days out of 10 business days', async () => {
         // Today formatted
         const now = new Date();
         const y = now.getFullYear();
@@ -214,19 +258,7 @@ describe('WorkerProfileModal Component', () => {
             />
         );
 
-        // Step 1: selectTriggers[0] is Project dropdown. Scope of work is selectTriggers[1..4]
-        const selectTriggers = screen.getAllByRole('combobox');
-        fireEvent.click(selectTriggers[1]);
-        fireEvent.click(screen.getByText('Master Plumber (Primary)'));
-
-        fireEvent.click(selectTriggers[2]);
-        fireEvent.click(screen.getByText('Pipe Fitting'));
-
-        fireEvent.click(selectTriggers[3]);
-        fireEvent.click(screen.getByText('Commercial'));
-
-        fireEvent.click(selectTriggers[4]);
-        fireEvent.click(screen.getByText('Renovation'));
+        await selectFirstProject();
 
         // Click Ongoing
         const ongoingBtn = screen.getAllByText('Ongoing')[0];
@@ -244,7 +276,7 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText(/minimum 7 required for Ongoing/)).toBeDefined();
     });
 
-    it('renders all calendar days as unavailable (0 available days) when worker has no available_dates', () => {
+    it('renders all calendar days as unavailable (0 available days) when worker has no available_dates', async () => {
         const workerWithNoDates: WorkerData = {
             ...mockWorker,
             available_dates: [],
@@ -258,19 +290,7 @@ describe('WorkerProfileModal Component', () => {
             />
         );
 
-        // Select Scope of Work options to open booking steps
-        const selectTriggers = screen.getAllByRole('combobox');
-        fireEvent.click(selectTriggers[1]);
-        fireEvent.click(screen.getByText('Master Plumber (Primary)'));
-
-        fireEvent.click(selectTriggers[2]);
-        fireEvent.click(screen.getByText('Pipe Fitting'));
-
-        fireEvent.click(selectTriggers[3]);
-        fireEvent.click(screen.getByText('Commercial'));
-
-        fireEvent.click(selectTriggers[4]);
-        fireEvent.click(screen.getByText('Renovation'));
+        await selectFirstProject();
 
         // Click Fixed Dates to show calendar
         const fixedBtn = screen.getAllByText('Fixed Dates')[0];
