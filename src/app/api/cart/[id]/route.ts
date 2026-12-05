@@ -77,6 +77,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if ('weather_condition' in body) {
         updates.weather_condition = body.weather_condition || null;
     }
+    if ('shift_schedules' in body && body.shift_schedules && typeof body.shift_schedules === 'object' && !Array.isArray(body.shift_schedules)) {
+        updates.shift_schedules = body.shift_schedules;
+    }
+    if ('shift_hours' in body && body.shift_hours != null && Number.isFinite(Number(body.shift_hours))) {
+        updates.shift_hours = Number(body.shift_hours);
+    }
 
     if (Object.keys(updates).length === 0) {
         return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
@@ -86,7 +92,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const adminDb = await createAdminClient();
     const { data: currentItem } = await (adminDb as any)
         .from('cart_items')
-        .select('worker_id, start_date, selected_dates, shift_start_time')
+        .select('worker_id, start_date, selected_dates, shift_start_time, shift_schedules')
         .eq('id', cartItemId)
         .eq('borrower_company_id', member.company_id)
         .maybeSingle();
@@ -166,25 +172,28 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 }, { status: 400 });
             }
 
-            const targetStartTime = updates.shift_start_time || currentItem.shift_start_time;
-            if (targetStartTime) {
-                const [sh, sm] = targetStartTime.split(":").map(Number);
-                const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
-                if (shiftStartMinutes < earliestArrivalMinutes) {
+            const mergedSchedules = updates.shift_schedules || body.shift_schedules || (currentItem as any).shift_schedules;
+            const todayOverrideSched =
+                mergedSchedules && typeof mergedSchedules === "object"
+                    ? mergedSchedules[todayStrInLenderTz]
+                    : null;
+
+            if (todayOverrideSched?.start_time) {
+                const [sh, sm] = String(todayOverrideSched.start_time).split(":").map(Number);
+                const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
+                if (schedStartMinutes < earliestArrivalMinutes) {
                     return NextResponse.json({
-                        error: `Cannot update shift starting at ${targetStartTime}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                        error: `Cannot update shift for ${todayStrInLenderTz} starting at ${todayOverrideSched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
                     }, { status: 400 });
                 }
-            }
-
-            if (body.shift_schedules && typeof body.shift_schedules === "object" && body.shift_schedules[todayStrInLenderTz]) {
-                const sched = body.shift_schedules[todayStrInLenderTz];
-                if (sched.start_time) {
-                    const [sh, sm] = sched.start_time.split(":").map(Number);
-                    const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
-                    if (schedStartMinutes < earliestArrivalMinutes) {
+            } else {
+                const targetStartTime = updates.shift_start_time || currentItem.shift_start_time;
+                if (targetStartTime) {
+                    const [sh, sm] = String(targetStartTime).split(":").map(Number);
+                    const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
+                    if (shiftStartMinutes < earliestArrivalMinutes) {
                         return NextResponse.json({
-                            error: `Cannot update shift for ${todayStrInLenderTz} starting at ${sched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                            error: `Cannot update shift starting at ${targetStartTime}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
                         }, { status: 400 });
                     }
                 }

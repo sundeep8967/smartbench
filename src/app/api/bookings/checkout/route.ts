@@ -419,6 +419,8 @@ export async function POST(request: NextRequest) {
 
             const noticeHours   = Number(workerProfile?.same_day_notice_hours ?? 1.5);
 
+            const workerName = (item as any).employee?.full_name || 'Selected worker';
+
             // Spec: Booking & SLA Timers.md — Same-Day Allowable Start Time Validation at Checkout Gate
             if (checkDates.includes(todayStrInLenderTz)) {
                 const earliestArrival = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
@@ -451,27 +453,80 @@ export async function POST(request: NextRequest) {
                     }, { status: 400 });
                 }
 
-                const itemStartTime = (item as any).shift_start_time;
-                if (itemStartTime) {
-                    const [sh, sm] = String(itemStartTime).split(":").map(Number);
+                const buildStartTimeSuggestion = (
+                    expiredStartTimeStr: string,
+                    expiredEndTimeStr: string | null | undefined,
+                    isOverride: boolean
+                ) => {
+                    const pad2 = (n: number) => String(n).padStart(2, "0");
+                    const format12h = (totalMins: number) => {
+                        const wrapped = ((totalMins % (24 * 60)) + 24 * 60) % (24 * 60);
+                        const h24 = Math.floor(wrapped / 60);
+                        const m = wrapped % 60;
+                        const ampm = h24 >= 12 ? "PM" : "AM";
+                        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                        return `${pad2(h12)}:${pad2(m)} ${ampm}`;
+                    };
+                    const format24h = (totalMins: number) => {
+                        const wrapped = ((totalMins % (24 * 60)) + 24 * 60) % (24 * 60);
+                        const h24 = Math.floor(wrapped / 60);
+                        const m = wrapped % 60;
+                        return `${pad2(h24)}:${pad2(m)}:00`;
+                    };
+
+                    const [osh, osm] = String(expiredStartTimeStr).split(":").map(Number);
+                    const origStartMins = (osh || 0) * 60 + (osm || 0);
+                    let durationMins = 8 * 60;
+                    if (expiredEndTimeStr) {
+                        const [oeh, oem] = String(expiredEndTimeStr).split(":").map(Number);
+                        if (!isNaN(oeh)) {
+                            let diff = (oeh * 60 + (oem || 0)) - origStartMins;
+                            if (diff <= 0) diff += 24 * 60;
+                            if (diff > 0) durationMins = diff;
+                        }
+                    }
+
+                    // Suggest next valid 15-min increment with 7-min checkout buffer
+                    const suggestedStartMins = Math.min(23 * 60 + 45, Math.ceil((earliestArrivalMinutes + 7) / 15) * 15);
+                    const suggestedEndMins = (suggestedStartMins + durationMins) % (24 * 60);
+
+                    return {
+                        cart_item_id: item.id,
+                        worker_name: workerName,
+                        is_override: isOverride,
+                        override_date: isOverride ? todayStrInLenderTz : null,
+                        current_start_time_12h: format12h(origStartMins),
+                        suggested_start_time_24h: format24h(suggestedStartMins),
+                        suggested_end_time_24h: format24h(suggestedEndMins),
+                        suggested_start_time_12h: format12h(suggestedStartMins),
+                        suggested_end_time_12h: format12h(suggestedEndMins),
+                    };
+                };
+
+                const itemAny = item as any;
+                const todaySched = itemAny.shift_schedules && typeof itemAny.shift_schedules === "object"
+                    ? itemAny.shift_schedules[todayStrInLenderTz]
+                    : null;
+
+                if (todaySched?.start_time) {
+                    const [sh, sm] = String(todaySched.start_time).split(":").map(Number);
+                    const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
+                    if (schedStartMinutes < earliestArrivalMinutes) {
+                        return NextResponse.json({
+                            error: `Cannot book shift for ${todayStrInLenderTz} starting at ${todaySched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`,
+                            code: "START_TIME_EXPIRED",
+                            startTimeSuggestion: buildStartTimeSuggestion(todaySched.start_time, todaySched.end_time || itemAny.shift_end_time, true),
+                        }, { status: 400 });
+                    }
+                } else if (itemAny.shift_start_time) {
+                    const [sh, sm] = String(itemAny.shift_start_time).split(":").map(Number);
                     const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
                     if (shiftStartMinutes < earliestArrivalMinutes) {
                         return NextResponse.json({
-                            error: `Cannot book shift starting at ${itemStartTime}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
+                            error: `Cannot book shift starting at ${itemAny.shift_start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`,
+                            code: "START_TIME_EXPIRED",
+                            startTimeSuggestion: buildStartTimeSuggestion(itemAny.shift_start_time, itemAny.shift_end_time, false),
                         }, { status: 400 });
-                    }
-                }
-
-                if ((item as any).shift_schedules && typeof (item as any).shift_schedules === "object" && (item as any).shift_schedules[todayStrInLenderTz]) {
-                    const sched = (item as any).shift_schedules[todayStrInLenderTz];
-                    if (sched.start_time) {
-                        const [sh, sm] = String(sched.start_time).split(":").map(Number);
-                        const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
-                        if (schedStartMinutes < earliestArrivalMinutes) {
-                            return NextResponse.json({
-                                error: `Cannot book shift for ${todayStrInLenderTz} starting at ${sched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`
-                            }, { status: 400 });
-                        }
                     }
                 }
             }
@@ -483,7 +538,6 @@ export async function POST(request: NextRequest) {
             // ────────────────────────────────────────────────────────────────────
 
             const assignedProjId = projectAssignments?.[item.id]?.projectId || item.project_id || projectId;
-            const workerName = (item as any).employee?.full_name || 'Selected worker';
 
             // Travel Radius Validation: Verify assigned project is within worker travel radius
             if (assignedProjId && workerProfile) {

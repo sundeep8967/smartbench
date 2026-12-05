@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Lock, ArrowLeft, ArrowRight, Loader2, CreditCard, ExternalLink, ShieldCheck } from "lucide-react";
+import { Lock, ArrowLeft, ArrowRight, Loader2, CreditCard, ExternalLink, ShieldCheck, AlertTriangle } from "lucide-react";
 import { CheckoutStripeProvider } from "@/components/checkout/stripe-checkout-form";
 
 interface Step4LegalPaymentProps {
@@ -17,6 +17,8 @@ interface Step4LegalPaymentProps {
     onConfirmBooking: () => Promise<void>;
     processing: boolean;
     onBack: () => void;
+    agreementResetKey?: number;
+    modifiedAgreementAlert?: boolean;
 }
 
 export function CheckoutStep4LegalPayment({
@@ -29,6 +31,8 @@ export function CheckoutStep4LegalPayment({
     onConfirmBooking,
     processing,
     onBack,
+    agreementResetKey = 0,
+    modifiedAgreementAlert = false,
 }: Step4LegalPaymentProps) {
     // Individual SWO agreement state per worker: { [workerId]: boolean }
     const [swoAgreedMap, setSwoAgreedMap] = useState<Record<string, boolean>>(() => {
@@ -38,6 +42,15 @@ export function CheckoutStep4LegalPayment({
     });
 
     const [masterTermsAgreed, setMasterTermsAgreed] = useState(false);
+
+    useEffect(() => {
+        if (agreementResetKey > 0) {
+            const resetMap: Record<string, boolean> = {};
+            cartItems.forEach(i => { resetMap[i.id] = false; });
+            setSwoAgreedMap(resetMap);
+            setMasterTermsAgreed(false);
+        }
+    }, [agreementResetKey, cartItems]);
     const [useNewCard, setUseNewCard] = useState(savedPaymentMethods.length === 0);
 
     // Synchronize card view when saved payment methods load or update
@@ -63,6 +76,13 @@ export function CheckoutStep4LegalPayment({
                         Secondment Work Orders &amp; Payment Authorization
                     </h2>
                 </div>
+
+                {modifiedAgreementAlert && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center gap-2.5 text-xs font-semibold">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                        <span>Please review and accept the modified Agreements to continue.</span>
+                    </div>
+                )}
 
                 {/* SECTION A: SECONDMENT AGREEMENTS */}
                 <div className="space-y-4">
