@@ -536,12 +536,12 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                         ) : (
                             <>
                                 <span className="font-bold text-slate-900 flex items-center gap-0.5">
-                                    4.9 <span className="text-slate-400 font-normal">☆</span>
+                                    — <span className="text-slate-400 font-normal">☆</span>
                                 </span>
                                 <span className="text-slate-300">•</span>
                             </>
                         )}
-                        <span className="font-bold text-slate-900">{worker.shifts_worked || 6} Shifts</span>
+                        <span className="font-bold text-slate-900">{worker.shifts_worked ?? 0} {(worker.shifts_worked ?? 0) === 1 ? "Shift" : "Shifts"}</span>
                         <span className="text-slate-300">•</span>
                         <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center">
                             <QuickCalendarPopover

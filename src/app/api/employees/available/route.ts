@@ -906,6 +906,26 @@ export async function GET(request: NextRequest) {
         } catch { /* Silently skip */ }
     }
 
+    // Completed shifts count from time_entries (live count, matching Checkout Step 3 Total Shifts)
+    const completedShiftsMap = new Map<string, number>();
+    let hasLiveShiftCounts = false;
+    if (workerIds.length > 0) {
+        try {
+            const { data: shiftEntries, error: shiftErr } = await (db as any)
+                .from('time_entries')
+                .select('user_id, booking:bookings!time_entries_booking_id_fkey(status)')
+                .in('user_id', workerIds)
+                .not('clock_out', 'is', null);
+            if (!shiftErr && Array.isArray(shiftEntries)) {
+                hasLiveShiftCounts = true;
+                for (const row of shiftEntries) {
+                    if (String(row.booking?.status || '').toLowerCase() === 'cancelled') continue;
+                    completedShiftsMap.set(row.user_id, (completedShiftsMap.get(row.user_id) || 0) + 1);
+                }
+            }
+        } catch { /* Fall back to stored shifts_worked if query unavailable */ }
+    }
+
     // Reviews / ratings
     const { data: reviewsData } = await (db as any)
         .from('worker_reviews')
@@ -935,8 +955,8 @@ export async function GET(request: NextRequest) {
         const ratingData = ratingsMap.get(w.user_id);
         const hourlyRate = rate?.hourly_rate ?? 0;
 
-        // Use stored performance metrics if available, otherwise fall back to computed
-        const shiftsWorked = w.shifts_worked ?? 0;
+        // Use live completed shifts count when available; fall back to stored metric if unavailable
+        const shiftsWorked = hasLiveShiftCounts ? (completedShiftsMap.get(w.user_id) ?? 0) : (w.shifts_worked ?? 0);
         const onTimeRating = w.on_time_rating ?? onTimePctMap.get(w.user_id) ?? null;
         const overallRating = w.overall_rating ?? (ratingData ? ratingData.sum / ratingData.count : null);
         const reviewCount = ratingData?.count || 0;

@@ -45,11 +45,8 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
                 trial_policy: comp.trial_policy || item.trial_policy || "None",
                 total_bookings: comp.total_bookings ?? 0,
                 total_shifts: comp.total_shifts ?? 0,
-                rating: comp.rating || 5.0,
-                reviews: [
-                    "Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable.",
-                    "Great host employer. Check-in was prompt, equipment was provided as stated, and site supervisor was knowledgeable."
-                ]
+                rating: comp.rating ? Number(comp.rating).toFixed(1) : null,
+                reviews: Array.isArray(comp.reviews) ? comp.reviews : [],
             });
         }
     });
@@ -103,11 +100,18 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
 
                                 {/* Rating Pill / Stars */}
                                 <div className="flex items-center gap-2 text-right shrink-0">
-                                    <span className="text-2xl font-black text-gray-900">5.0</span>
+                                    <span className="text-2xl font-black text-gray-900">{company.rating || "—"}</span>
                                     <div className="flex items-center text-amber-400">
-                                        {[...Array(5)].map((_, i) => (
-                                            <Star key={i} size={18} className="fill-amber-400 stroke-amber-400" />
-                                        ))}
+                                        {[...Array(5)].map((_, i) => {
+                                            const filledStars = company.rating ? Math.round(Number(company.rating)) : 0;
+                                            return (
+                                                <Star
+                                                    key={i}
+                                                    size={18}
+                                                    className={i < filledStars ? "fill-amber-400 stroke-amber-400" : "fill-gray-200 stroke-gray-200"}
+                                                />
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </div>
@@ -148,14 +152,18 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
                                     Company Reviews
                                 </h4>
                                 <div className="space-y-2.5">
-                                    {company.reviews.map((rev: string, idx: number) => (
-                                        <div
-                                            key={idx}
-                                            className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/50 text-xs text-gray-600 leading-relaxed italic"
-                                        >
-                                            &ldquo;{rev}&rdquo;
-                                        </div>
-                                    ))}
+                                    {company.reviews.length > 0 ? (
+                                        company.reviews.map((rev: string, idx: number) => (
+                                            <div
+                                                key={idx}
+                                                className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/50 text-xs text-gray-600 leading-relaxed italic"
+                                            >
+                                                &ldquo;{rev}&rdquo;
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-xs text-gray-500 italic">No reviews yet.</p>
+                                    )}
                                 </div>
                             </div>
                         </div>

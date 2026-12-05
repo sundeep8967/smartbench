@@ -31,12 +31,11 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
 
                     const totalBookings = workerProfile.total_bookings ?? 0;
                     const totalShifts = workerProfile.total_shifts ?? 0;
-                    const rating = Number(workerProfile.rating || 5.0).toFixed(1);
+                    const rawRating = workerProfile.rating ?? workerProfile.overall_rating;
+                    const rating = rawRating ? Number(rawRating).toFixed(1) : "—";
+                    const filledStars = rawRating ? Math.round(Number(rawRating)) : 0;
 
-                    const reviews = [
-                        "Punctual, highly skilled, and followed all job site safety requirements without issue.",
-                        "Great craftsmanship and communicated well with the project lead throughout the shift."
-                    ];
+                    const reviews: string[] = Array.isArray(workerProfile.reviews) ? workerProfile.reviews : [];
 
                     return (
                         <div
@@ -77,7 +76,11 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                                     <span className="text-2xl font-black text-gray-900">{rating}</span>
                                     <div className="flex items-center text-amber-400">
                                         {[...Array(5)].map((_, i) => (
-                                            <Star key={i} size={18} className="fill-amber-400 stroke-amber-400" />
+                                            <Star
+                                                key={i}
+                                                size={18}
+                                                className={i < filledStars ? "fill-amber-400 stroke-amber-400" : "fill-gray-200 stroke-gray-200"}
+                                            />
                                         ))}
                                     </div>
                                 </div>
@@ -110,14 +113,18 @@ export function CheckoutStep3WorkerIntro({ cartItems, onNext, onBack }: Checkout
                                     Worker Reviews
                                 </h4>
                                 <div className="space-y-2.5">
-                                    {reviews.map((rev, rIdx) => (
-                                        <div
-                                            key={rIdx}
-                                            className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/50 text-xs text-gray-600 leading-relaxed italic"
-                                        >
-                                            &ldquo;{rev}&rdquo;
-                                        </div>
-                                    ))}
+                                    {reviews.length > 0 ? (
+                                        reviews.map((rev, rIdx) => (
+                                            <div
+                                                key={rIdx}
+                                                className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/50 text-xs text-gray-600 leading-relaxed italic"
+                                            >
+                                                &ldquo;{rev}&rdquo;
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-xs text-gray-500 italic">No reviews yet.</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
