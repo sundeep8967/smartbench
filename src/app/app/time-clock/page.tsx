@@ -20,7 +20,7 @@ export default async function TimeClockPage({
 
     const { data: members } = await supabase
         .from('company_members')
-        .select('company_id, roles, company:companies!company_members_company_id_fkey(name)')
+        .select('company_id, roles, company:companies!company_members_company_id_fkey(name, timezone)')
         .eq('user_id', user.id)
         .eq('status', 'Active');
 
@@ -100,7 +100,7 @@ export default async function TimeClockPage({
         supabase
             .from('bookings')
             .select(`
-                id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
+                id, borrower_company_id, worker_id, start_date, end_date, status, lender_company_id, insurance_status, coi_verified_at, coi_verified_by_user_id, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
                 project:projects(id, name, address, city, state, zip, lat, lng),
                 borrower_company:companies!bookings_borrower_company_id_fkey(id, name, logo_url),
                 primary_site_contact:users!bookings_primary_site_contact_id_fkey(id, full_name, email, mobile_number, avatar_url)
@@ -160,7 +160,7 @@ export default async function TimeClockPage({
             const { data: linkedBooking } = await supabase
                 .from('bookings')
                 .select(`
-                    id, borrower_company_id, start_date, end_date, status, lender_company_id, insurance_status, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
+                    id, borrower_company_id, worker_id, start_date, end_date, status, lender_company_id, insurance_status, coi_verified_at, coi_verified_by_user_id, shift_start_time, shift_end_time, primary_site_contact_id, ot_terms_snapshot,
                     project:projects(id, name, address, city, state, zip, lat, lng),
                     borrower_company:companies!bookings_borrower_company_id_fkey(id, name, logo_url),
                     primary_site_contact:users!bookings_primary_site_contact_id_fkey(id, full_name, email, mobile_number, avatar_url)
@@ -498,10 +498,10 @@ export default async function TimeClockPage({
             if (hasActiveSupervisor) supervisorOnSiteToday = true;
         }
 
-        // Fetch worker on-site arrival check-in ("I'm Here") and Early Start status
-        // Check for check-in/early-start across candidate dates (local date, UTC date) to handle evening/overnight shifts
-        const checkinTypes = Array.from(candidateDates).map(d => `Worker_On_Site_Checkin_${d}`);
-        const earlyStartTypes = Array.from(candidateDates).map(d => `Early_Start_Request_${d}`);
+        // Fetch worker on-site arrival check-in ("I'm Here") and Early Start status for today only
+        const todayOnlyTypes = Array.from(new Set([todayStr, toUtcDateStr(now)]));
+        const checkinTypes = todayOnlyTypes.map(d => `Worker_On_Site_Checkin_${d}`);
+        const earlyStartTypes = todayOnlyTypes.map(d => `Early_Start_Request_${d}`);
 
         const [workerCheckinAg, earlyStartReqAg] = await Promise.all([
             (adminSupabase
@@ -569,6 +569,7 @@ export default async function TimeClockPage({
             totalHoursWorkedToday={totalHoursWorkedToday}
             scheduledShiftHours={scheduledShiftHours}
             isSupervisorOrAdmin={isSupervisorOrAdmin}
+            companyTimezone={companyTimezone}
         />
     );
 }

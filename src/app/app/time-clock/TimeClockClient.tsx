@@ -259,16 +259,19 @@ function ElapsedShiftTimer({ clockInTime, label = "Hours This Shift" }: { clockI
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+const EMPTY_ARRAY: any[] = [];
+
 export default function TimeClockClient({
     initialActiveShift,
     recentShifts,
     activeBooking,
     todayTimeEntry,
     breakPolicy,
-    todayOvertimeRequests = [],
+    todayOvertimeRequests = EMPTY_ARRAY,
     totalHoursWorkedToday = 0,
     scheduledShiftHours = 8,
     isSupervisorOrAdmin = false,
+    companyTimezone,
 }: {
     initialActiveShift: TimeEntry | null;
     recentShifts: TimeEntry[];
@@ -279,14 +282,39 @@ export default function TimeClockClient({
     totalHoursWorkedToday?: number;
     scheduledShiftHours?: number;
     isSupervisorOrAdmin?: boolean;
+    companyTimezone?: string;
 }) {
     const { toast } = useToast();
     const router = useRouter();
     const [portalTarget, setPortalTarget] = useState<Element | null>(null);
     const [isAcceptDispatchModalOpen, setIsAcceptDispatchModalOpen] = useState(false);
 
+    const effectiveTimezone = useMemo(() => {
+        if (companyTimezone) return companyTimezone;
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Chicago";
+        } catch {
+            return "America/Chicago";
+        }
+    }, [companyTimezone]);
+
+    const formatDateInTz = (dateInput: number | Date, tz: string): string => {
+        try {
+            return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(
+                typeof dateInput === "number" ? new Date(dateInput) : dateInput
+            );
+        } catch {
+            const d = typeof dateInput === "number" ? new Date(dateInput) : dateInput;
+            const p = (n: number) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+    };
+
     // Overtime Request State
     const [overtimeRequests, setOvertimeRequests] = useState<any[]>(todayOvertimeRequests || []);
+    useEffect(() => {
+        setOvertimeRequests(todayOvertimeRequests || []);
+    }, [todayOvertimeRequests]);
     const [respondingOtId, setRespondingOtId] = useState<string | null>(null);
 
     const handleRespondOvertime = async (requestId: string, action: 'approve' | 'reject') => {
@@ -371,6 +399,23 @@ export default function TimeClockClient({
     const [earlyStartRequested, setEarlyStartRequested] = useState<boolean>(Boolean(activeBooking?.early_start_requested));
     const [earlyStartRequester, setEarlyStartRequester] = useState<string>(activeBooking?.early_start_requested_by || "Supervisor");
     const [acceptingEarlyStart, setAcceptingEarlyStart] = useState<boolean>(false);
+
+    useEffect(() => {
+        setIsCheckedInOnSite(Boolean(activeBooking?.worker_checked_in));
+        setCheckedInOnSiteAt(activeBooking?.worker_checked_in_at || null);
+        setCheckedInOnSitePhotoUrl(activeBooking?.worker_checked_in_photo_url || null);
+        setCheckedInOnSiteGps(activeBooking?.worker_checked_in_gps || null);
+        setEarlyStartRequested(Boolean(activeBooking?.early_start_requested));
+        setEarlyStartRequester(activeBooking?.early_start_requested_by || "Supervisor");
+    }, [
+        activeBooking?.id,
+        activeBooking?.worker_checked_in,
+        activeBooking?.worker_checked_in_at,
+        activeBooking?.worker_checked_in_photo_url,
+        activeBooking?.worker_checked_in_gps,
+        activeBooking?.early_start_requested,
+        activeBooking?.early_start_requested_by,
+    ]);
 
     // Draft Mode (Clock Out review)
     const [isDraftModeOpen, setIsDraftModeOpen] = useState(false);
@@ -825,16 +870,17 @@ export default function TimeClockClient({
 
     const cancelledEntryToday = useMemo(() => {
         if (optimisticActiveShift) return null;
+        const todayYmd = formatDateInTz(currentTimeMs, effectiveTimezone);
         if (todayTimeEntry && (todayTimeEntry.status === 'Reported_Sick' || todayTimeEntry.status === 'Cancelled')) {
-            return todayTimeEntry;
+            if (!todayTimeEntry.clock_in || formatDateInTz(new Date(todayTimeEntry.clock_in), effectiveTimezone) === todayYmd) {
+                return todayTimeEntry;
+            }
         }
-        const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
         return (recentShifts || []).find((s) => {
             if (s.status !== 'Reported_Sick' && s.status !== 'Cancelled') return false;
-            const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-            return shiftDateStr === localTodayDateString;
+            return formatDateInTz(new Date(s.clock_in), effectiveTimezone) === todayYmd;
         }) || null;
-    }, [optimisticActiveShift, todayTimeEntry, recentShifts, currentTimeMs]);
+    }, [optimisticActiveShift, todayTimeEntry, recentShifts, currentTimeMs, effectiveTimezone]);
 
     // Shared helper: computes 4 hours after the end of a shift (used to expire both Shift Cancelled and Shift Completed views)
     const getPostShiftWindowEndMs = (
@@ -945,14 +991,12 @@ export default function TimeClockClient({
         if (todayTimeEntry && todayTimeEntry.clock_out && !NON_WORKED_STATUSES.includes(todayTimeEntry.status)) {
             return todayTimeEntry;
         }
-        const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        const todayYmd = formatDateInTz(currentTimeMs, effectiveTimezone);
         return (recentShifts || []).find(s => {
             if (!s.clock_out || NON_WORKED_STATUSES.includes(s.status)) return false;
-            if (activeBooking?.id && (s as any).booking_id === activeBooking.id) return true;
-            const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-            return shiftDateStr === localTodayDateString;
+            return formatDateInTz(new Date(s.clock_in), effectiveTimezone) === todayYmd;
         }) || null;
-    }, [optimisticActiveShift, isShiftCancelledToday, completedShiftFallback, todayTimeEntry, recentShifts, activeBooking?.id, currentTimeMs]);
+    }, [optimisticActiveShift, isShiftCancelledToday, completedShiftFallback, todayTimeEntry, recentShifts, currentTimeMs, effectiveTimezone]);
 
     const hasCompletedShiftRecord = useMemo(() => {
         if (optimisticActiveShift || isShiftCancelledToday) return false;
@@ -1077,52 +1121,65 @@ export default function TimeClockClient({
         }
 
         const pad = (n: number) => String(n).padStart(2, "0");
-        const todayDateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const todayDateStr = formatDateInTz(now, effectiveTimezone);
         const bookingStartDateStr = activeBooking.start_date || todayDateStr;
         const bookingEndDateStr = activeBooking.end_date || bookingStartDateStr;
 
-        let schedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const targetDateStr = todayDateStr < bookingStartDateStr ? bookingStartDateStr : todayDateStr;
+        const [ty, tm, td] = targetDateStr.split("-").map(Number);
 
-        // If the booking begins on a future date, anchor to the booking start date
-        if (todayDateStr < bookingStartDateStr) {
-            const [sy, sm, sd] = bookingStartDateStr.split("-").map(Number);
-            schedDate = new Date(sy, sm - 1, sd);
-        }
+        const makeTzDateMs = (y: number, m: number, d: number, hh: number, mm: number) => {
+            const approxUtc = new Date(Date.UTC(y, m - 1, d, hh, mm, 0));
+            try {
+                const utcDate = new Date(approxUtc.toLocaleString("en-US", { timeZone: "UTC" }));
+                const tzDate = new Date(approxUtc.toLocaleString("en-US", { timeZone: effectiveTimezone }));
+                return approxUtc.getTime() - (tzDate.getTime() - utcDate.getTime());
+            } catch {
+                return new Date(y, m - 1, d, hh, mm, 0).getTime();
+            }
+        };
 
-        let schedStart = new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
-        let schedEnd = endMins !== null
-            ? new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(endMins / 60), endMins % 60, 0)
-            : new Date(schedStart.getTime() + 8 * 60 * 60 * 1000);
+        let schedDateY = ty;
+        let schedDateM = tm;
+        let schedDateD = td;
+
+        let schedStartMs = makeTzDateMs(schedDateY, schedDateM, schedDateD, Math.floor(startMins / 60), startMins % 60);
+        let schedEndMs = endMins !== null
+            ? makeTzDateMs(schedDateY, schedDateM, schedDateD, Math.floor(endMins / 60), endMins % 60)
+            : schedStartMs + 8 * 60 * 60 * 1000;
 
         // Overnight shift crossing midnight
         if (endMins !== null && endMins <= startMins) {
-            schedEnd.setDate(schedEnd.getDate() + 1);
+            schedEndMs += 24 * 60 * 60 * 1000;
         }
 
         // For multi-day bookings where today's shift has already ended,
         // advance next shift to tomorrow if within the booking date range
         if (todayDateStr >= bookingStartDateStr && todayDateStr <= bookingEndDateStr) {
-            if (currentTimeMs > schedEnd.getTime()) {
+            if (currentTimeMs > schedEndMs) {
                 if (todayDateStr < bookingEndDateStr) {
-                    schedDate.setDate(schedDate.getDate() + 1);
-                    schedStart = new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(startMins / 60), startMins % 60, 0);
-                    schedEnd = endMins !== null
-                        ? new Date(schedDate.getFullYear(), schedDate.getMonth(), schedDate.getDate(), Math.floor(endMins / 60), endMins % 60, 0)
-                        : new Date(schedStart.getTime() + 8 * 60 * 60 * 1000);
+                    const nextUtc = new Date(Date.UTC(schedDateY, schedDateM - 1, schedDateD + 1));
+                    schedDateY = nextUtc.getUTCFullYear();
+                    schedDateM = nextUtc.getUTCMonth() + 1;
+                    schedDateD = nextUtc.getUTCDate();
+                    schedStartMs = makeTzDateMs(schedDateY, schedDateM, schedDateD, Math.floor(startMins / 60), startMins % 60);
+                    schedEndMs = endMins !== null
+                        ? makeTzDateMs(schedDateY, schedDateM, schedDateD, Math.floor(endMins / 60), endMins % 60)
+                        : schedStartMs + 8 * 60 * 60 * 1000;
                     if (endMins !== null && endMins <= startMins) {
-                        schedEnd.setDate(schedEnd.getDate() + 1);
+                        schedEndMs += 24 * 60 * 60 * 1000;
                     }
                 }
             }
         }
 
-        const sixteenHoursBeforeStart = schedStart.getTime() - 16 * 60 * 60 * 1000;
-        const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
+        const sixteenHoursBeforeStart = schedStartMs - 16 * 60 * 60 * 1000;
+        const oneHourBeforeStart = schedStartMs - 60 * 60 * 1000;
         const isShiftTooFarAway = currentTimeMs < sixteenHoursBeforeStart;
         const isShiftMoreThanOneHourAway = currentTimeMs >= sixteenHoursBeforeStart && currentTimeMs < oneHourBeforeStart;
-        const isShiftWithinOneHour = currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStart.getTime();
-        const isShiftExpired = !isShiftTooFarAway && !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && currentTimeMs > schedEnd.getTime();
-        const nextShiftDateStr = `${schedDate.getFullYear()}-${pad(schedDate.getMonth() + 1)}-${pad(schedDate.getDate())}`;
+        const isShiftWithinOneHour = currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStartMs;
+        const isShiftExpired = !isShiftTooFarAway && !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && currentTimeMs > schedEndMs;
+        const nextShiftDateStr = `${schedDateY}-${pad(schedDateM)}-${pad(schedDateD)}`;
 
         return {
             isShiftTooFarAway,
@@ -1461,20 +1518,25 @@ export default function TimeClockClient({
     // ─── Clock In / I'm Here handler ─────────────────────────────────────────
 
     // Refresh server props when returning to the Time Clock tab/window (e.g. after God Mode Time Travel)
+    const lastRefreshRef = useRef<number>(0);
     useEffect(() => {
-        const handleRefreshOnReturn = () => {
-            if (document.visibilityState === "visible") {
+        const triggerThrottledRefresh = () => {
+            const nowMs = Date.now();
+            if (nowMs - lastRefreshRef.current > 3000) {
+                lastRefreshRef.current = nowMs;
                 router.refresh();
             }
         };
-        const handleFocus = () => {
-            router.refresh();
+        const handleRefreshOnReturn = () => {
+            if (document.visibilityState === "visible") {
+                triggerThrottledRefresh();
+            }
         };
         document.addEventListener("visibilitychange", handleRefreshOnReturn);
-        window.addEventListener("focus", handleFocus);
+        window.addEventListener("focus", triggerThrottledRefresh);
         return () => {
             document.removeEventListener("visibilitychange", handleRefreshOnReturn);
-            window.removeEventListener("focus", handleFocus);
+            window.removeEventListener("focus", triggerThrottledRefresh);
         };
     }, [router]);
 
@@ -1494,13 +1556,21 @@ export default function TimeClockClient({
     // Auto clock-in at shift start if worker already checked in on-site ("I'm Here") and hasn't clocked in/out today
     useEffect(() => {
         const isAfterShiftStart = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired;
+        const todayYmd = formatDateInTz(currentTimeMs, effectiveTimezone);
         const hasExistingShiftForBooking = Boolean(
             activeBooking?.id &&
-            recentShifts?.some((s: any) => s.booking_id === activeBooking.id)
+            recentShifts?.some((s: any) => s.booking_id === activeBooking.id && s.clock_in && formatDateInTz(new Date(s.clock_in), effectiveTimezone) === todayYmd)
         );
+        const isBlockedByApprovalOrCompliance =
+            activeBooking?.worker_signed === false ||
+            (activeBooking as any)?.company_signed === false ||
+            activeBooking?.insurance_status === 'Pending_Verification';
         if (
             isCheckedInOnSite &&
             isAfterShiftStart &&
+            !isBlockedByApprovalOrCompliance &&
+            !isShiftCancelledToday &&
+            !cancelledEntryToday &&
             !optimisticActiveShift &&
             !initialActiveShift &&
             !todayTimeEntry &&
@@ -1760,8 +1830,8 @@ export default function TimeClockClient({
 
                     {renderTodayShiftCard("Cancelled Shift", false)}
                 </div>
-            ) : (isShiftMoreThanOneHourAway || isShiftWithinOneHour || (!isShiftExpired && !optimisticActiveShift && !isShiftCompletedToday)) ? (
-                /* ── STATE B (> 1 HR), STATE C (< 1 HR: "I'm Here"), & STATE D (SHIFT STARTED: "Clock In") ── */
+            ) : ((isShiftMoreThanOneHourAway || isShiftWithinOneHour) && !optimisticActiveShift && !isShiftCompletedToday && activeBooking?.worker_signed !== false) ? (
+                /* ── STATE B (> 1 HR), STATE C (< 1 HR: "I'm Here") ── */
                 <div className="w-full max-w-3xl mx-auto space-y-6 py-4">
                     {/* Top Card: Live Digital Wall Clock + Current Time + Actions */}
                     <Card className="shadow-xs border-card-border bg-white rounded-2xl p-6 sm:p-8">
@@ -1817,21 +1887,6 @@ export default function TimeClockClient({
                                             <Play size={16} className="fill-white" />
                                         )}
                                         I&apos;m Here
-                                    </Button>
-                                )}
-
-                                {!isShiftMoreThanOneHourAway && !isShiftWithinOneHour && !isShiftExpired && !optimisticActiveShift && !isShiftCompletedToday && (
-                                    <Button
-                                        className="h-11 px-7 text-sm font-bold bg-[#1e3a8a] hover:bg-[#172554] text-white shadow-xs rounded-xl gap-2 transition-all active:scale-95"
-                                        onClick={handleClockInClick}
-                                        disabled={uploadingPhoto || (activeBooking as any)?.company_signed === false || activeBooking?.worker_signed === false || activeBooking?.insurance_status === 'Pending_Verification'}
-                                    >
-                                        {uploadingPhoto ? (
-                                            <Loader2 size={16} className="animate-spin" />
-                                        ) : (
-                                            <Play size={16} className="fill-white" />
-                                        )}
-                                        Clock In
                                     </Button>
                                 )}
 
@@ -2682,7 +2737,7 @@ export default function TimeClockClient({
                 </Card>
 
                 {/* In Active Shift (States D, E, F) or Shift Completed (State H), render shift card directly beneath the clock card */}
-                {optimisticActiveShift && renderTodayShiftCard("Today's Shift", true)}
+                {(optimisticActiveShift || (!isShiftCompletedToday && !isShiftExpired && activeBooking)) && renderTodayShiftCard("Today's Shift", Boolean(optimisticActiveShift))}
                 {isShiftCompletedToday && !hasApprovedOt && renderTodayShiftCard("Completed Shift", false)}
 
                 </div>

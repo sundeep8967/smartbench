@@ -515,23 +515,23 @@ export function WorkerProfileModal({
         }
     }, [isOpen, worker?.id, worker?.user_id]);
 
-    const allRoles: { label: string; role: WorkerRole; type: "primary" | "secondary" }[] = [];
+    const allRoles: { label: string; role: WorkerRole; value: string }[] = [];
     if (worker?.primary_role) {
         allRoles.push({
             label: `${worker.primary_role.role_name} (Primary)`,
             role: worker.primary_role,
-            type: "primary",
+            value: "primary",
         });
     }
-    (worker?.secondary_roles || []).forEach((sr) => {
+    (worker?.secondary_roles || []).forEach((sr, idx) => {
         allRoles.push({
             label: `${sr.role_name} (Secondary)`,
             role: sr,
-            type: "secondary",
+            value: `secondary_${idx}`,
         });
     });
 
-    const activeRole = allRoles.find((r) => r.type === selectedRoleType)?.role || allRoles[0]?.role || null;
+    const activeRole = allRoles.find((r) => r.value === selectedRoleType)?.role || allRoles[0]?.role || null;
 
     // Automatically sync selected scope fields when role changes to ensure valid options
     useEffect(() => {
@@ -2670,8 +2670,8 @@ export function WorkerProfileModal({
                                         <SelectValue placeholder="Select One" />
                                     </SelectTrigger>
                                     <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                        {allRoles.map((r, idx) => (
-                                            <SelectItem key={idx} value={r.type} className="text-xs font-medium cursor-pointer">
+                                        {allRoles.map((r) => (
+                                            <SelectItem key={r.value} value={r.value} className="text-xs font-medium cursor-pointer">
                                                 {r.label}
                                             </SelectItem>
                                         ))}

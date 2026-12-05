@@ -167,8 +167,12 @@ export async function PUT(req: NextRequest) {
             is_active,
         } = body;
 
-        if (!id && tier_level === undefined) {
-            return NextResponse.json({ error: "Missing tier identifier" }, { status: 400 });
+        const hasRealId = typeof id === "string" && id.trim() !== "" && !id.startsWith("tier_level_");
+        const parsedTierLevel = tier_level !== undefined && tier_level !== null ? Number(tier_level) : NaN;
+        const hasTierLevel = Number.isInteger(parsedTierLevel) && parsedTierLevel > 0;
+
+        if (!hasRealId && !hasTierLevel) {
+            return NextResponse.json({ error: "Missing valid tier identifier" }, { status: 400 });
         }
 
         const updatePayload: any = {
@@ -190,10 +194,10 @@ export async function PUT(req: NextRequest) {
 
         let query = (adminDb as any).from('cancellation_tiers').update(updatePayload);
 
-        if (id && !id.startsWith('tier_level_')) {
+        if (hasRealId) {
             query = query.eq('id', id);
-        } else if (tier_level !== undefined) {
-            query = query.eq('tier_level', tier_level);
+        } else {
+            query = query.eq('tier_level', parsedTierLevel);
         }
 
         const { data: updated, error } = await query.select().single();
