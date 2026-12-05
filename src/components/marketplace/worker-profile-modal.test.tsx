@@ -120,19 +120,23 @@ describe('WorkerProfileModal Component', () => {
         expect(screen.getByText('Earliest Start Time')).toBeDefined();
         expect(screen.getByText('Latest End Time')).toBeDefined();
 
-        // Initially ONLY 1. Select Project is visible; Steps 2, 3, 4, 5 are hidden
+        // Initially ONLY 1. Select Project is visible; Steps 2, 3, 4, 5, 6 are hidden
         expect(screen.getByText('1. Select Project')).toBeDefined();
         expect(screen.getByText('Select a project above')).toBeDefined();
         expect(screen.queryByText('2. Select Booking Structure')).toBeNull();
-        expect(screen.queryByText('3. Shift Details')).toBeNull();
+        expect(screen.queryByText('3. Select Dates (Click to add/remove)')).toBeNull();
+        expect(screen.queryByText('4. Shift Details')).toBeNull();
         expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
+        expect(screen.queryByText('6. Summary')).toBeNull();
 
         // Selecting a project reveals Step 2 only
         await selectFirstProject();
         expect(screen.getByText('2. Select Booking Structure')).toBeDefined();
         expect(screen.getByText('Select a booking structure above')).toBeDefined();
-        expect(screen.queryByText('3. Shift Details')).toBeNull();
+        expect(screen.queryByText('3. Select Dates (Click to add/remove)')).toBeNull();
+        expect(screen.queryByText('4. Shift Details')).toBeNull();
         expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
+        expect(screen.queryByText('6. Summary')).toBeNull();
     });
 
     it('switches between vetting tabs', () => {
@@ -221,19 +225,50 @@ describe('WorkerProfileModal Component', () => {
         const fixedBtn = screen.getAllByText('Fixed Dates')[0];
         fireEvent.click(fixedBtn);
 
-        // Steps 3 & 4 become visible; Step 5 waits until a date is selected
-        expect(screen.getByText('3. Shift Details')).toBeDefined();
-        expect(screen.getByText('Proposed Shift Details')).toBeDefined();
-        expect(screen.getByText('Paid Break Time')).toBeDefined();
-        expect(screen.getByText('Unpaid Break Time')).toBeDefined();
-        expect(screen.getByText('4. Select Dates (Click to add/remove)')).toBeDefined();
+        // Step 3 Calendar becomes visible; Steps 4 & 5 wait until a date is selected
+        expect(screen.getByText('3. Select Dates (Click to add/remove)')).toBeDefined();
+        expect(screen.queryByText('4. Shift Details')).toBeNull();
         expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
 
-        // Select a date to reveal Step 5 Scope of Work & Step 6 Summary
+        // Select a date to reveal Step 4 Shift Details (without suggested values or Proposed Shift Details yet)
         const dateBtn = screen.getByTitle(`Available: ${futureStr}`);
         fireEvent.click(dateBtn);
+        expect(screen.getByText('4. Shift Details')).toBeDefined();
+        expect(screen.queryByText('Proposed Shift Details')).toBeNull();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
+
+        // Select Start Time only -> Proposed Shift Details, Step 5, and Step 6 remain hidden
+        const combos = screen.getAllByRole('combobox');
+        // combos[0] is Project, combos[1] is Start Time, combos[2] is Shift Length
+        fireEvent.click(combos[1]);
+        fireEvent.click(await screen.findByText('08:00 AM'));
+        expect(screen.queryByText('Proposed Shift Details')).toBeNull();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
+        expect(screen.queryByText('6. Summary')).toBeNull();
+
+        // Select Shift Length -> reveals Proposed Shift Details, Step 5, and Step 6
+        fireEvent.click(combos[2]);
+        fireEvent.click(await screen.findByText('8 Hours'));
+        expect(screen.getByText('Proposed Shift Details')).toBeDefined();
+        expect(screen.getByText('04:30 PM')).toBeDefined();
+        expect(screen.getByText('Paid Break Time')).toBeDefined();
+        expect(screen.getByText('Unpaid Break Time')).toBeDefined();
         expect(screen.getByText('5. Select Scope of Work')).toBeDefined();
         expect(screen.getByText('6. Summary')).toBeDefined();
+
+        // Changing Start Time immediately updates Proposed Shift Details and Step 6 Summary
+        fireEvent.click(combos[1]);
+        fireEvent.click(await screen.findByText('09:00 AM'));
+        expect(screen.getByText('05:30 PM')).toBeDefined();
+        expect(screen.getByText(/09:00 AM – 05:30 PM/)).toBeDefined();
+
+        // Switching to Ongoing clears selectedDates and collapses Steps 4, 5, 6
+        const ongoingBtn = screen.getAllByText('Ongoing')[0];
+        fireEvent.click(ongoingBtn);
+        expect(screen.getByText('3. Select Start Date')).toBeDefined();
+        expect(screen.queryByText('4. Shift Details')).toBeNull();
+        expect(screen.queryByText('5. Select Scope of Work')).toBeNull();
+        expect(screen.queryByText('6. Summary')).toBeNull();
     });
 
     it('enforces Ongoing guardrail: requires at least 7 available days out of 10 business days', async () => {
@@ -264,7 +299,7 @@ describe('WorkerProfileModal Component', () => {
         const ongoingBtn = screen.getAllByText('Ongoing')[0];
         fireEvent.click(ongoingBtn);
 
-        expect(screen.getByText('4. Select Start Date')).toBeDefined();
+        expect(screen.getByText('3. Select Start Date')).toBeDefined();
         expect(screen.getByText(/First Day on Site/)).toBeDefined();
 
         // Select the available today date

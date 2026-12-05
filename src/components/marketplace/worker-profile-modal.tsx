@@ -107,8 +107,8 @@ export function WorkerProfileModal({
 
     // Dynamic Booking Rail State (Developer Brief: 2-contract structure: Fixed Dates vs Ongoing)
     const [selectedRoleType, setSelectedRoleType] = useState<string>("");
-    const [shiftLengthHours, setShiftLengthHours] = useState<number>(8);
-    const [startTime, setStartTime] = useState<string>("07:00 AM");
+    const [shiftLengthHours, setShiftLengthHours] = useState<number>(0);
+    const [startTime, setStartTime] = useState<string>("");
     const [hasUserSelectedStartTime, setHasUserSelectedStartTime] = useState<boolean>(false);
     const [bookingStructure, setBookingStructure] = useState<"fixed" | "ongoing" | null>(null);
     const [selectedDates, setSelectedDates] = useState<string[]>([]);
@@ -223,10 +223,20 @@ export function WorkerProfileModal({
         return `${String(hours).padStart(2, "0")}:${minutes} ${ampm}`;
     };
 
-    // Helper: Parse 24h time ("07:00:00" or "07:00") into minutes from midnight
+    // Helper: Parse 24h ("07:00:00", "07:00") or 12h ("02:00 PM") time into minutes from midnight
     const parseTimeToMinutes = (tStr?: string | null): number | null => {
         if (!tStr) return null;
-        const parts = tStr.trim().split(":");
+        const trimmed = tStr.trim();
+        const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+        if (match12) {
+            let h = parseInt(match12[1], 10);
+            const m = parseInt(match12[2], 10) || 0;
+            const ampm = match12[3].toUpperCase();
+            if (ampm === "PM" && h < 12) h += 12;
+            if (ampm === "AM" && h === 12) h = 0;
+            return h * 60 + m;
+        }
+        const parts = trimmed.split(":");
         if (parts.length < 2) return null;
         const h = parseInt(parts[0], 10);
         const m = parseInt(parts[1], 10) || 0;
@@ -372,7 +382,7 @@ export function WorkerProfileModal({
 
     // Ensure shiftLengthHours is automatically clamped if max available window hours changes
     useEffect(() => {
-        if (shiftLengthHours > shiftWindowBounds.maxWindowHours) {
+        if (shiftLengthHours > 0 && shiftLengthHours > shiftWindowBounds.maxWindowHours) {
             setShiftLengthHours(shiftWindowBounds.maxWindowHours);
         }
     }, [shiftWindowBounds.maxWindowHours, shiftLengthHours]);
@@ -463,34 +473,6 @@ export function WorkerProfileModal({
     // Check if user has selected today among selected dates
     const hasTodaySelected = selectedDates.some(d => isDateToday(d));
 
-    // Align startTime to effectiveWindowStart or earliest allowable same-day arrival
-    useEffect(() => {
-        if (!shiftWindowBounds) return;
-        const currentStartM = parseTimeToMinutes(startTime);
-        let effStartM = shiftWindowBounds.effectiveWindowStart;
-
-        // If today is among selected dates, start time must respect earliest arrival
-        const shouldEnforceSameDay = earliestSameDayArrival && hasTodaySelected;
-        if (shouldEnforceSameDay && earliestSameDayArrival) {
-            if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
-                effStartM = Math.max(effStartM, earliestSameDayArrival.arrivalMinutes);
-            }
-        }
-
-        // Only auto-align if currentStartM is strictly earlier than allowable minimum effStartM,
-        // or if the user has NOT manually picked a start time yet.
-        if (currentStartM !== null && (currentStartM < effStartM || (!hasUserSelectedStartTime && selectedProjectId))) {
-            const h = Math.floor(effStartM / 60) % 24;
-            const m = effStartM % 60;
-            const ampm = h >= 12 ? "PM" : "AM";
-            const h12 = h % 12 === 0 ? 12 : h % 12;
-            const alignedTime = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
-            if (alignedTime !== startTime) {
-                setStartTime(alignedTime);
-            }
-        }
-    }, [selectedProjectId, shiftWindowBounds?.effectiveWindowStart, hasUserSelectedStartTime, startTime, hasTodaySelected, selectedDates.length, earliestSameDayArrival]);
-
     // Reset booking selection whenever a different worker profile is opened or modal newly opens
     const prevModalOpenWorkerRef = useRef<string | null>(null);
     useEffect(() => {
@@ -519,33 +501,10 @@ export function WorkerProfileModal({
                 setTempBelow("");
                 setWeatherWind(false);
                 setWindSpeed("");
-                
-                // Programmatic Shift Defaults based on worker availability window:
-                const parseTimeStr24 = (tStr?: string | null): number | null => {
-                    if (!tStr) return null;
-                    const parts = tStr.trim().split(":");
-                    if (parts.length < 2) return null;
-                    const h = parseInt(parts[0], 10);
-                    const m = parseInt(parts[1], 10) || 0;
-                    return isNaN(h) ? null : h * 60 + m;
-                };
 
-                const wEarliestMin = parseTimeStr24(worker.earliest_start_time) ?? (6 * 60); // default 6:00 AM
-                const wLatestMin = parseTimeStr24(worker.latest_end_time) ?? (17 * 60);      // default 5:00 PM
-                const maxWorkerWindowHours = Math.max(1, Math.floor((wLatestMin - wEarliestMin) / 60));
-                const minWorkerShift = worker.minimum_shift_length_hours || 4;
-
-                // Select default shift length constrained by worker window
-                const initialShiftHours = Math.max(minWorkerShift, Math.min(8, maxWorkerWindowHours));
-                setShiftLengthHours(initialShiftHours);
-
-                // Default start time to worker earliest start time if available
-                if (worker.earliest_start_time) {
-                    const formattedEarliest = formatTime12h(worker.earliest_start_time);
-                    if (formattedEarliest) setStartTime(formattedEarliest);
-                } else {
-                    setStartTime("07:00 AM");
-                }
+                // No suggested defaults: user explicitly selects Start Time & Shift Length in Step 4
+                setShiftLengthHours(0);
+                setStartTime("");
                 setHasUserSelectedStartTime(false);
 
                 const d = new Date();
@@ -832,6 +791,9 @@ export function WorkerProfileModal({
 
     // Check if current shift exceeds worker or project window
     const shiftWindowViolation = (() => {
+        if (!startTime || shiftLengthHours <= 0) {
+            return { isViolated: false, reason: "" };
+        }
         // If worker has 24h availability, shifts can be booked anytime without exceeding latest end time
         if (worker.latest_end_time && !isWorker24h) {
             const wLatest = parseTimeToMinutes(worker.latest_end_time);
@@ -885,6 +847,7 @@ export function WorkerProfileModal({
             }
         }
         // Spec: Booking & SLA Timers.md — If shift includes today, check against earliest allowable start time
+        const todayOverrideStart = selectedDates.find(d => isDateToday(d) && shiftOverrides[d]?.startTime);
         if (earliestSameDayArrival && hasTodaySelected) {
             if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
                 return {
@@ -892,10 +855,10 @@ export function WorkerProfileModal({
                     reason: `Same-day booking for today is no longer available. The earliest allowable arrival time is ${earliestSameDayArrival.formattedArrival} on ${earliestSameDayArrival.arrivalDateStr}.`,
                 };
             }
-            if (startTotalMinutes < earliestSameDayArrival.arrivalMinutes) {
+            if (!todayOverrideStart && startTotalMinutes < earliestSameDayArrival.rawArrivalMinutes) {
                 return {
                     isViolated: true,
-                    reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
+                    reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedRawArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
                 };
             }
         }
@@ -911,10 +874,10 @@ export function WorkerProfileModal({
                     }
                     if (shiftOverrides[d]?.startTime) {
                         const customStartM = parseTimeToMinutes(shiftOverrides[d].startTime);
-                        if (customStartM !== null && customStartM < earliestSameDayArrival.arrivalMinutes) {
+                        if (customStartM !== null && customStartM < earliestSameDayArrival.rawArrivalMinutes) {
                             return {
                                 isViolated: true,
-                                reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}).`,
+                                reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedRawArrival}).`,
                             };
                         }
                     }
@@ -1051,6 +1014,16 @@ export function WorkerProfileModal({
                 toast({
                     title: "No Dates Selected",
                     description: "Please select at least one available date from the calendar to proceed.",
+                    variant: "destructive",
+                });
+                setIsAdding(false);
+                return;
+            }
+
+            if (!startTime || shiftLengthHours <= 0) {
+                toast({
+                    title: "Shift Details Required",
+                    description: "Please select both a Start Time and Shift Length before proceeding.",
                     variant: "destructive",
                 });
                 setIsAdding(false);
@@ -2195,6 +2168,7 @@ export function WorkerProfileModal({
         // State 3: bookingStructure === "ongoing" (Steps 3, 4, 5 visible for start date and recall terms)
         const hasStructureSelected = Boolean(bookingStructure);
         const hasDateSelected = selectedDates.length > 0;
+        const hasShiftDetailsSelected = Boolean(startTime) && shiftLengthHours > 0;
 
         // Scope of Work validation: role, specialty, sector, and project type must all be selected
         const hasScopeOfWorkSelected = Boolean(
@@ -2216,6 +2190,7 @@ export function WorkerProfileModal({
             !selectedProjectId ||
             !hasStructureSelected ||
             !hasDateSelected ||
+            !hasShiftDetailsSelected ||
             !hasScopeOfWorkSelected ||
             shiftWindowViolation.isViolated ||
             (bookingStructure === "ongoing" && !isOngoingValid);
@@ -2364,7 +2339,7 @@ export function WorkerProfileModal({
                                 Select a project above
                             </p>
                             <p className="text-[11px] text-gray-500 leading-relaxed">
-                                Choose or create a project to select a booking structure, configure shift times, and pick dates.
+                                Choose or create a project to select a booking structure, pick dates, and configure shift times.
                             </p>
                         </div>
                     )}
@@ -2381,6 +2356,8 @@ export function WorkerProfileModal({
                                 onClick={() => {
                                     setBookingStructure("fixed");
                                     setSelectedDates([]);
+                                    setShiftOverrides({});
+                                    setEditingShiftDate(null);
                                 }}
                                 className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
                                     bookingStructure === "fixed"
@@ -2399,6 +2376,8 @@ export function WorkerProfileModal({
                                 onClick={() => {
                                     setBookingStructure("ongoing");
                                     setSelectedDates([]);
+                                    setShiftOverrides({});
+                                    setEditingShiftDate(null);
                                 }}
                                 disabled={!worker.long_term_eligible}
                                 className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[58px] ${
@@ -2426,181 +2405,17 @@ export function WorkerProfileModal({
                                 Select a booking structure above
                             </p>
                             <p className="text-[11px] text-gray-500 leading-relaxed">
-                                Choose Fixed Dates or Ongoing to configure shift times, select dates, and view estimated costs.
+                                Choose Fixed Dates or Ongoing to pick dates, configure shift times, and view estimated costs.
                             </p>
                         </div>
                     )}
 
-                    {/* 3. Shift Details (Visible when Project and Booking Structure are chosen) */}
-                    {Boolean(selectedProjectId) && hasStructureSelected && (
-                        <div className="space-y-1.5 animate-in fade-in duration-200">
-                            <label className="text-xs font-bold text-gray-800 block">
-                                3. Shift Details
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Start Time</span>
-                                    <Select
-                                        value={startTime}
-                                        onValueChange={(val) => {
-                                            setStartTime(val);
-                                            setHasUserSelectedStartTime(true);
-                                        }}
-                                    >
-                                        <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                            <SelectValue placeholder="Start Time" />
-                                        </SelectTrigger>
-                                        <SelectContent className="z-[1000] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
-                                            {(() => {
-                                                const rawOpts = Array.from({ length: 48 }, (_, i) => {
-                                                    const totalMinutes = i * 30;
-                                                    const h24 = Math.floor(totalMinutes / 60);
-                                                    const m = totalMinutes % 60;
-                                                    const ampm = h24 >= 12 ? "PM" : "AM";
-                                                    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-                                                    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
-                                                });
-                                                if (earliestSameDayArrival && hasTodaySelected) {
-                                                    if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
-                                                        const exactTime = earliestSameDayArrival.formattedRawArrival;
-                                                        if (!rawOpts.includes(exactTime)) {
-                                                            rawOpts.push(exactTime);
-                                                        }
-                                                    }
-                                                }
-                                                rawOpts.sort((a, b) => (parseTimeToMinutes(a) ?? 0) - (parseTimeToMinutes(b) ?? 0));
-                                                return rawOpts;
-                                            })().filter((t) => {
-                                                // Constrain options within worker window and project operating window
-                                                const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-                                                if (!matchT) return true;
-                                                let h = parseInt(matchT[1], 10);
-                                                const mins = parseInt(matchT[2], 10);
-                                                const p = matchT[3].toUpperCase();
-                                                if (p === "PM" && h < 12) h += 12;
-                                                if (p === "AM" && h === 12) h = 0;
-                                                const totalM = h * 60 + mins;
-
-                                                // If worker has availability window and not 24h
-                                                if (!isWorker24h) {
-                                                    if (isWorkerOvernight) {
-                                                        // Overnight window: check if totalM falls into worker's overnight window
-                                                        if (!isMinuteInWorkerWindow(totalM)) return false;
-                                                        // End time check: totalM + shiftDurationMinutes cannot exceed wLatest + 24*60
-                                                        const wLatest = parseTimeToMinutes(worker.latest_end_time);
-                                                        if (wLatest !== null) {
-                                                            const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
-                                                            if (totalM + shiftDurationMinutes > wLatest + 24 * 60) return false;
-                                                        }
-                                                    } else {
-                                                        if (worker.earliest_start_time) {
-                                                            const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
-                                                            if (wEarliest !== null && totalM < wEarliest) return false;
-                                                        }
-                                                        if (worker.latest_end_time) {
-                                                            const wLatest = parseTimeToMinutes(worker.latest_end_time);
-                                                            if (wLatest !== null) {
-                                                                const shiftDurationMinutes = shiftLengthHours * 60 + unpaidBreakMinutes;
-                                                                if (totalM + shiftDurationMinutes > wLatest) return false;
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                // If project has operating start time (and not 24h site access)
-                                                if (selectedProjectObj?.daily_start_time && !shiftWindowBounds.isProject24h) {
-                                                    const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
-                                                    if (pStart !== null && totalM < pStart) return false;
-                                                }
-                                                // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
-                                                if (earliestSameDayArrival && hasTodaySelected) {
-                                                    if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
-                                                        if (hasTodaySelected) return false;
-                                                    } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
-                                                        return false;
-                                                    }
-                                                }
-                                                return true;
-                                            }).map((t) => (
-                                                <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
-                                                    {t}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div>
-                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Shift Length</span>
-                                    <Select
-                                        value={String(shiftLengthHours)}
-                                        onValueChange={(val) => setShiftLengthHours(Number(val))}
-                                    >
-                                        <SelectTrigger className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
-                                            <SelectValue placeholder="Shift Length" />
-                                        </SelectTrigger>
-                                        <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
-                                            {(availableShiftLengthOptions.length > 0 ? availableShiftLengthOptions : [minHours]).map((h) => (
-                                                <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
-                                                    {h} Hours
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            {/* Shift Window Violation Warning Banner */}
-                            {shiftWindowViolation.isViolated && (
-                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 animate-in fade-in duration-200">
-                                    <div className="flex items-start gap-1.5">
-                                        <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
-                                        <div>
-                                            <p className="font-bold text-[11px] text-amber-950">Shift Window Mismatch</p>
-                                            <p className="text-[10.5px] text-amber-800 leading-normal">
-                                                {shiftWindowViolation.reason} Please adjust the start time or shift length.
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Proposed Shift Details (Non-editable text) */}
-                            <div className="mt-2.5 p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2">
-                                <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
-                                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
-                                        Proposed Shift Details
-                                    </span>
-                                    <span className="text-[10px] font-semibold text-gray-400">
-                                        Company Policy
-                                    </span>
-                                </div>
-                                <div className="grid grid-cols-2 gap-2 text-xs">
-                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
-                                        <span className="text-[10px] text-gray-500 font-medium block">Start Time</span>
-                                        <span className="font-bold text-gray-900">{startTime}</span>
-                                    </div>
-                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
-                                        <span className="text-[10px] text-gray-500 font-medium block">End Time</span>
-                                        <span className="font-bold text-gray-900">{formattedEndTime}</span>
-                                    </div>
-                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
-                                        <span className="text-[10px] text-gray-500 font-medium block">Paid Break Time</span>
-                                        <span className="font-bold text-emerald-700">{paidBreakMinutes} Minutes</span>
-                                    </div>
-                                    <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
-                                        <span className="text-[10px] text-gray-500 font-medium block">Unpaid Break Time</span>
-                                        <span className="font-bold text-gray-800">{unpaidBreakMinutes} Minutes</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 4. Date Selection (State 2: Multi-date vs State 3: Single Start Date) */}
+                    {/* 3. Date Selection (Visible when Project and Booking Structure are chosen) */}
                     {Boolean(selectedProjectId) && hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-bold text-gray-800">
-                                    {bookingStructure === "fixed" ? "4. Select Dates (Click to add/remove)" : "4. Select Start Date"}
+                                    {bookingStructure === "fixed" ? "3. Select Dates (Click to add/remove)" : "3. Select Start Date"}
                                     {bookingStructure === "fixed" && selectedDates.length > 0 && (
                                         <span className="ml-1.5 text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                                             {selectedDates.length} {selectedDates.length === 1 ? "shift" : "shifts"}
@@ -2610,7 +2425,11 @@ export function WorkerProfileModal({
                                 {selectedDates.length > 0 && (
                                     <button
                                         type="button"
-                                        onClick={() => setSelectedDates([])}
+                                        onClick={() => {
+                                            setSelectedDates([]);
+                                            setShiftOverrides({});
+                                            setEditingShiftDate(null);
+                                        }}
                                         className="text-[10.5px] font-semibold text-primary hover:underline cursor-pointer"
                                     >
                                         Clear
@@ -2664,8 +2483,173 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 5. Select Scope of Work (Visible once dates are selected, right before Section 6 Summary) */}
+                    {/* 4. Shift Details (Visible once Date(s) are chosen; no suggested defaults) */}
                     {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && (
+                        <div className="space-y-1.5 animate-in fade-in duration-200">
+                            <label className="text-xs font-bold text-gray-800 block">
+                                4. Shift Details
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Start Time</span>
+                                    <Select
+                                        value={startTime}
+                                        onValueChange={(val) => {
+                                            setStartTime(val);
+                                            setHasUserSelectedStartTime(true);
+                                        }}
+                                    >
+                                        <SelectTrigger data-placeholder={!startTime ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                            <SelectValue placeholder="Start Time" />
+                                        </SelectTrigger>
+                                        <SelectContent className="z-[1000] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
+                                            {(() => {
+                                                const rawOpts = Array.from({ length: 48 }, (_, i) => {
+                                                    const totalMinutes = i * 30;
+                                                    const h24 = Math.floor(totalMinutes / 60);
+                                                    const m = totalMinutes % 60;
+                                                    const ampm = h24 >= 12 ? "PM" : "AM";
+                                                    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                                                    return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+                                                });
+                                                if (earliestSameDayArrival && hasTodaySelected) {
+                                                    if (earliestSameDayArrival.arrivalDateStr === earliestSameDayArrival.todayStr) {
+                                                        const exactTime = earliestSameDayArrival.formattedRawArrival;
+                                                        if (!rawOpts.includes(exactTime)) {
+                                                            rawOpts.push(exactTime);
+                                                        }
+                                                    }
+                                                }
+                                                rawOpts.sort((a, b) => (parseTimeToMinutes(a) ?? 0) - (parseTimeToMinutes(b) ?? 0));
+                                                return rawOpts;
+                                            })().filter((t) => {
+                                                // Constrain options within worker window and project operating window
+                                                const matchT = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+                                                if (!matchT) return true;
+                                                let h = parseInt(matchT[1], 10);
+                                                const mins = parseInt(matchT[2], 10);
+                                                const p = matchT[3].toUpperCase();
+                                                if (p === "PM" && h < 12) h += 12;
+                                                if (p === "AM" && h === 12) h = 0;
+                                                const totalM = h * 60 + mins;
+                                                const shiftDurationMinutes = shiftLengthHours > 0 ? (shiftLengthHours * 60 + unpaidBreakMinutes) : 0;
+
+                                                // If worker has availability window and not 24h
+                                                if (!isWorker24h) {
+                                                    if (isWorkerOvernight) {
+                                                        // Overnight window: check if totalM falls into worker's overnight window
+                                                        if (!isMinuteInWorkerWindow(totalM)) return false;
+                                                        // End time check: totalM + shiftDurationMinutes cannot exceed wLatest + 24*60
+                                                        const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                        if (wLatest !== null && shiftDurationMinutes > 0) {
+                                                            if (totalM + shiftDurationMinutes > wLatest + 24 * 60) return false;
+                                                        }
+                                                    } else {
+                                                        if (worker.earliest_start_time) {
+                                                            const wEarliest = parseTimeToMinutes(worker.earliest_start_time);
+                                                            if (wEarliest !== null && totalM < wEarliest) return false;
+                                                        }
+                                                        if (worker.latest_end_time) {
+                                                            const wLatest = parseTimeToMinutes(worker.latest_end_time);
+                                                            if (wLatest !== null && shiftDurationMinutes > 0) {
+                                                                if (totalM + shiftDurationMinutes > wLatest) return false;
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                // If project has operating start time (and not 24h site access)
+                                                if (selectedProjectObj?.daily_start_time && !shiftWindowBounds.isProject24h) {
+                                                    const pStart = parseTimeToMinutes(selectedProjectObj.daily_start_time);
+                                                    if (pStart !== null && totalM < pStart) return false;
+                                                }
+                                                // Spec: Booking & SLA Timers.md — Same-Day SLA (30m) & Notice buffer
+                                                if (earliestSameDayArrival && hasTodaySelected) {
+                                                    if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                                                        if (hasTodaySelected) return false;
+                                                    } else if (totalM < earliestSameDayArrival.rawArrivalMinutes) {
+                                                        return false;
+                                                    }
+                                                }
+                                                return true;
+                                            }).map((t) => (
+                                                <SelectItem key={t} value={t} className="text-xs font-medium cursor-pointer">
+                                                    {t}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-gray-500 font-medium block mb-1">Shift Length</span>
+                                    <Select
+                                        value={shiftLengthHours > 0 ? String(shiftLengthHours) : ""}
+                                        onValueChange={(val) => setShiftLengthHours(Number(val))}
+                                    >
+                                        <SelectTrigger data-placeholder={shiftLengthHours <= 0 ? "" : undefined} className="w-full text-xs font-semibold h-9 border-gray-300 rounded-lg px-2.5 bg-white text-gray-900">
+                                            <SelectValue placeholder="Shift Length" />
+                                        </SelectTrigger>
+                                        <SelectContent className="z-[1000] bg-white border border-gray-200 shadow-lg rounded-lg">
+                                            {(availableShiftLengthOptions.length > 0 ? availableShiftLengthOptions : [minHours]).map((h) => (
+                                                <SelectItem key={h} value={String(h)} className="text-xs font-medium cursor-pointer">
+                                                    {h} Hours
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {/* Shift Window Violation Warning Banner (only once both Start Time & Shift Length selected) */}
+                            {hasShiftDetailsSelected && shiftWindowViolation.isViolated && (
+                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1 animate-in fade-in duration-200">
+                                    <div className="flex items-start gap-1.5">
+                                        <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="font-bold text-[11px] text-amber-950">Shift Window Mismatch</p>
+                                            <p className="text-[10.5px] text-amber-800 leading-normal">
+                                                {shiftWindowViolation.reason} Please adjust the start time or shift length.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Proposed Shift Details (Visible only after both Start Time & Shift Length are selected) */}
+                            {hasShiftDetailsSelected && (
+                                <div className="mt-2.5 p-3 bg-white border border-gray-200 rounded-xl shadow-xs space-y-2 animate-in fade-in duration-200">
+                                    <div className="flex items-center justify-between border-b border-gray-100 pb-1.5">
+                                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+                                            Proposed Shift Details
+                                        </span>
+                                        <span className="text-[10px] font-semibold text-gray-400">
+                                            Company Policy
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2 text-xs">
+                                        <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                            <span className="text-[10px] text-gray-500 font-medium block">Start Time</span>
+                                            <span className="font-bold text-gray-900">{startTime}</span>
+                                        </div>
+                                        <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                            <span className="text-[10px] text-gray-500 font-medium block">End Time</span>
+                                            <span className="font-bold text-gray-900">{formattedEndTime}</span>
+                                        </div>
+                                        <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                            <span className="text-[10px] text-gray-500 font-medium block">Paid Break Time</span>
+                                            <span className="font-bold text-emerald-700">{paidBreakMinutes} Minutes</span>
+                                        </div>
+                                        <div className="bg-gray-50/80 p-2 rounded-lg border border-gray-100">
+                                            <span className="text-[10px] text-gray-500 font-medium block">Unpaid Break Time</span>
+                                            <span className="font-bold text-gray-800">{unpaidBreakMinutes} Minutes</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* 5. Select Scope of Work (Visible once Shift Details are chosen, right before Section 6 Summary) */}
+                    {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && hasShiftDetailsSelected && (
                     <>
                     <div className="space-y-1.5 animate-in fade-in duration-200">
                         <div className="flex items-center gap-1.5">
@@ -2910,7 +2894,7 @@ export function WorkerProfileModal({
                     )}
 
                     {/* 6. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
-                    {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && (
+                    {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && hasShiftDetailsSelected && (
                         <div className="space-y-2 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 {bookingStructure === "fixed" ? "6. Summary" : "6. Summary & Terms"}
@@ -3136,15 +3120,20 @@ export function WorkerProfileModal({
                                 <ShoppingCart size={16} />
                                 <span>Select Booking Structure</span>
                             </>
-                        ) : shiftWindowViolation.isViolated ? (
-                            <>
-                                <AlertTriangle size={16} className="text-amber-300" />
-                                <span>Shift Window Mismatch</span>
-                            </>
                         ) : !hasDateSelected ? (
                             <>
                                 <ShoppingCart size={16} />
                                 <span>Select Dates to Proceed</span>
+                            </>
+                        ) : !hasShiftDetailsSelected ? (
+                            <>
+                                <ShoppingCart size={16} />
+                                <span>Select Shift Details</span>
+                            </>
+                        ) : shiftWindowViolation.isViolated ? (
+                            <>
+                                <AlertTriangle size={16} className="text-amber-300" />
+                                <span>Shift Window Mismatch</span>
                             </>
                         ) : !hasScopeOfWorkSelected ? (
                             <>
