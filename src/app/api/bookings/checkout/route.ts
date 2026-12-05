@@ -234,6 +234,7 @@ export async function POST(request: NextRequest) {
         (workerProfilesRaw || []).forEach((wp: any) => workerProfileMap.set(wp.user_id, wp));
 
         const skippedEmployees: string[] = [];
+        const expiredStartSuggestions: any[] = [];
         const now = new Date();
 
         for (const item of cartItems) {
@@ -456,7 +457,8 @@ export async function POST(request: NextRequest) {
                 const buildStartTimeSuggestion = (
                     expiredStartTimeStr: string,
                     expiredEndTimeStr: string | null | undefined,
-                    isOverride: boolean
+                    isOverride: boolean,
+                    errorMessage: string
                 ) => {
                     const pad2 = (n: number) => String(n).padStart(2, "0");
                     const format12h = (totalMins: number) => {
@@ -493,6 +495,10 @@ export async function POST(request: NextRequest) {
                     return {
                         cart_item_id: item.id,
                         worker_name: workerName,
+                        worker_avatar_url: (item as any).employee?.avatar_url || null,
+                        lender_company_name: lenderSettings?.name || null,
+                        project_name: projectAssignments?.[item.id]?.projectName || null,
+                        shift_date: todayStrInLenderTz,
                         is_override: isOverride,
                         override_date: isOverride ? todayStrInLenderTz : null,
                         current_start_time_12h: format12h(origStartMins),
@@ -500,6 +506,7 @@ export async function POST(request: NextRequest) {
                         suggested_end_time_24h: format24h(suggestedEndMins),
                         suggested_start_time_12h: format12h(suggestedStartMins),
                         suggested_end_time_12h: format12h(suggestedEndMins),
+                        error_message: errorMessage,
                     };
                 };
 
@@ -512,21 +519,21 @@ export async function POST(request: NextRequest) {
                     const [sh, sm] = String(todaySched.start_time).split(":").map(Number);
                     const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
                     if (schedStartMinutes < earliestArrivalMinutes) {
-                        return NextResponse.json({
-                            error: `Cannot book shift for ${todayStrInLenderTz} starting at ${todaySched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`,
-                            code: "START_TIME_EXPIRED",
-                            startTimeSuggestion: buildStartTimeSuggestion(todaySched.start_time, todaySched.end_time || itemAny.shift_end_time, true),
-                        }, { status: 400 });
+                        const msg = `Cannot book shift for ${todayStrInLenderTz} starting at ${todaySched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`;
+                        expiredStartSuggestions.push(
+                            buildStartTimeSuggestion(todaySched.start_time, todaySched.end_time || itemAny.shift_end_time, true, msg)
+                        );
+                        continue;
                     }
                 } else if (itemAny.shift_start_time) {
                     const [sh, sm] = String(itemAny.shift_start_time).split(":").map(Number);
                     const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
                     if (shiftStartMinutes < earliestArrivalMinutes) {
-                        return NextResponse.json({
-                            error: `Cannot book shift starting at ${itemAny.shift_start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`,
-                            code: "START_TIME_EXPIRED",
-                            startTimeSuggestion: buildStartTimeSuggestion(itemAny.shift_start_time, itemAny.shift_end_time, false),
-                        }, { status: 400 });
+                        const msg = `Cannot book shift starting at ${itemAny.shift_start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`;
+                        expiredStartSuggestions.push(
+                            buildStartTimeSuggestion(itemAny.shift_start_time, itemAny.shift_end_time, false, msg)
+                        );
+                        continue;
                     }
                 }
             }
@@ -656,6 +663,15 @@ export async function POST(request: NextRequest) {
             .select('stripe_customer_id')
             .eq('id', member.company_id)
             .single() as any);
+
+        if (expiredStartSuggestions.length > 0) {
+            return NextResponse.json({
+                error: expiredStartSuggestions[0].error_message,
+                code: "START_TIME_EXPIRED",
+                startTimeSuggestions: expiredStartSuggestions,
+                startTimeSuggestion: expiredStartSuggestions[0],
+            }, { status: 400 });
+        }
 
         if (!companyData?.stripe_customer_id) {
             return NextResponse.json({ error: "Borrower company lacks a Stripe setup." }, { status: 400 });

@@ -3,9 +3,10 @@
 import { useEffect, useState, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2, AlertTriangle, Clock } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CheckoutProgressBar } from "@/components/checkout/checkout-progress-bar";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
 import { CheckoutStep1Company } from "@/components/checkout/checkout-step-1-company";
@@ -57,7 +58,7 @@ function CheckoutContent() {
     const [savedPaymentMethods, setSavedPaymentMethods] = useState<any[]>([]);
     const [paymentMethodId, setPaymentMethodId] = useState<string | null>(null);
     const [bookingResults, setBookingResults] = useState<any[]>([]);
-    const [expiredStartSuggestion, setExpiredStartSuggestion] = useState<any | null>(null);
+    const [expiredStartSuggestions, setExpiredStartSuggestions] = useState<any[]>([]);
     const [acceptingNewTime, setAcceptingNewTime] = useState(false);
     const [agreementResetKey, setAgreementResetKey] = useState(0);
     const [modifiedAgreementAlert, setModifiedAgreementAlert] = useState(false);
@@ -250,8 +251,11 @@ function CheckoutContent() {
 
             const data = await res.json();
             if (!res.ok) {
-                if (data.code === "START_TIME_EXPIRED" && data.startTimeSuggestion) {
-                    setExpiredStartSuggestion(data.startTimeSuggestion);
+                if (data.code === "START_TIME_EXPIRED" && (Array.isArray(data.startTimeSuggestions) || data.startTimeSuggestion)) {
+                    const list = Array.isArray(data.startTimeSuggestions) && data.startTimeSuggestions.length > 0
+                        ? data.startTimeSuggestions
+                        : [data.startTimeSuggestion];
+                    setExpiredStartSuggestions(list);
                     return;
                 }
                 throw new Error(data.error || "Failed to authorize booking");
@@ -276,37 +280,41 @@ function CheckoutContent() {
     };
 
     const handleAcceptNewTime = async () => {
-        if (!expiredStartSuggestion) return;
+        if (expiredStartSuggestions.length === 0) return;
         setAcceptingNewTime(true);
         try {
-            const targetItem = cartItems.find((i: any) => i.id === expiredStartSuggestion.cart_item_id);
-            const patchPayload: Record<string, any> = {};
-            if (expiredStartSuggestion.is_override && expiredStartSuggestion.override_date) {
-                const existingSchedules =
-                    targetItem?.shift_schedules && typeof targetItem.shift_schedules === "object"
-                        ? { ...targetItem.shift_schedules }
-                        : {};
-                const prevDay = existingSchedules[expiredStartSuggestion.override_date] || {};
-                existingSchedules[expiredStartSuggestion.override_date] = {
-                    ...prevDay,
-                    start_time: expiredStartSuggestion.suggested_start_time_24h,
-                    end_time: expiredStartSuggestion.suggested_end_time_24h,
-                };
-                patchPayload.shift_schedules = existingSchedules;
-            } else {
-                patchPayload.shift_start_time = expiredStartSuggestion.suggested_start_time_24h;
-                patchPayload.shift_end_time = expiredStartSuggestion.suggested_end_time_24h;
-            }
+            await Promise.all(
+                expiredStartSuggestions.map(async (suggestion) => {
+                    const targetItem = cartItems.find((i: any) => i.id === suggestion.cart_item_id);
+                    const patchPayload: Record<string, any> = {};
+                    if (suggestion.is_override && suggestion.override_date) {
+                        const existingSchedules =
+                            targetItem?.shift_schedules && typeof targetItem.shift_schedules === "object"
+                                ? { ...targetItem.shift_schedules }
+                                : {};
+                        const prevDay = existingSchedules[suggestion.override_date] || {};
+                        existingSchedules[suggestion.override_date] = {
+                            ...prevDay,
+                            start_time: suggestion.suggested_start_time_24h,
+                            end_time: suggestion.suggested_end_time_24h,
+                        };
+                        patchPayload.shift_schedules = existingSchedules;
+                    } else {
+                        patchPayload.shift_start_time = suggestion.suggested_start_time_24h;
+                        patchPayload.shift_end_time = suggestion.suggested_end_time_24h;
+                    }
 
-            const patchRes = await fetch(`/api/cart/${expiredStartSuggestion.cart_item_id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(patchPayload),
-            });
-            const patchData = await patchRes.json().catch(() => ({}));
-            if (!patchRes.ok) {
-                throw new Error(patchData.error || "Failed to update start time");
-            }
+                    const patchRes = await fetch(`/api/cart/${suggestion.cart_item_id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(patchPayload),
+                    });
+                    const patchData = await patchRes.json().catch(() => ({}));
+                    if (!patchRes.ok) {
+                        throw new Error(patchData.error || "Failed to update start time");
+                    }
+                })
+            );
 
             const cartRes = await fetch("/api/cart");
             if (cartRes.ok) {
@@ -314,7 +322,7 @@ function CheckoutContent() {
                 setCartItems(updatedItems);
             }
 
-            setExpiredStartSuggestion(null);
+            setExpiredStartSuggestions([]);
             setAgreementResetKey((k) => k + 1);
             setModifiedAgreementAlert(true);
         } catch (err: any) {
@@ -464,32 +472,87 @@ function CheckoutContent() {
                 }}
             />
 
-            {/* Start Time Expired Recovery Modal */}
-            <Dialog open={!!expiredStartSuggestion} onOpenChange={(open) => { if (!open && !acceptingNewTime) setExpiredStartSuggestion(null); }}>
-                <DialogContent className="sm:max-w-md bg-white">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
-                            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
-                            Shift Start Time Update Required
+            {/* Start Time Is No Longer Available Modal */}
+            <Dialog open={expiredStartSuggestions.length > 0} onOpenChange={(open) => { if (!open && !acceptingNewTime) setExpiredStartSuggestions([]); }}>
+                <DialogContent className="sm:max-w-lg bg-white rounded-2xl p-6">
+                    <DialogHeader className="text-left space-y-2.5">
+                        <DialogTitle className="text-lg font-bold text-gray-900">
+                            Start Time Is No Longer Available
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-gray-600 pt-1 leading-relaxed">
-                            The scheduled start time ({expiredStartSuggestion?.current_start_time_12h}) for{" "}
-                            <span className="font-semibold text-gray-900">{expiredStartSuggestion?.worker_name}</span>{" "}
-                            is no longer within the required Same-Day SLA &amp; notice window.
+                        <DialogDescription className="text-sm text-gray-600 leading-relaxed space-y-3">
+                            <span className="block">
+                                Due to the amount of time that has passed since a worker was added to your cart, the Start Time you initially selected is no longer available.
+                            </span>
+                            <span className="block">
+                                Would you like to change the Start Time and End Time as shown below.
+                            </span>
                         </DialogDescription>
                     </DialogHeader>
 
-                    {expiredStartSuggestion && (
-                        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-1.5">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                                <Clock className="h-3.5 w-3.5 text-blue-700" />
-                                Suggested Next Valid Shift Window
-                            </p>
-                            <p className="text-sm font-extrabold text-gray-900">
-                                {expiredStartSuggestion.suggested_start_time_12h} – {expiredStartSuggestion.suggested_end_time_12h}
-                            </p>
-                        </div>
-                    )}
+                    <div className="space-y-3 max-h-[320px] overflow-y-auto py-1">
+                        {expiredStartSuggestions.map((suggestion) => {
+                            const matchedItem = cartItems.find((i: any) => i.id === suggestion.cart_item_id);
+                            const workerName = suggestion.worker_name || matchedItem?.employee_user?.full_name || "Worker";
+                            const avatarUrl = suggestion.worker_avatar_url || matchedItem?.employee_user?.avatar_url || "";
+                            const projectName =
+                                suggestion.project_name ||
+                                projectAssignments[suggestion.cart_item_id]?.projectName ||
+                                "Assigned Site";
+                            const lenderName =
+                                suggestion.lender_company_name ||
+                                matchedItem?.lender_company?.name ||
+                                "Lending Partner";
+                            const formattedDate = (() => {
+                                if (!suggestion.shift_date) return "Today";
+                                const [y, m, d] = String(suggestion.shift_date).split("-").map(Number);
+                                if (!y || !m || !d) return suggestion.shift_date;
+                                return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                });
+                            })();
+                            const initials = workerName
+                                .split(" ")
+                                .map((p: string) => p[0])
+                                .join("")
+                                .slice(0, 2)
+                                .toUpperCase();
+
+                            return (
+                                <div
+                                    key={suggestion.cart_item_id}
+                                    className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs space-y-3.5"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-11 w-11 border border-gray-200">
+                                            <AvatarImage src={avatarUrl} alt={workerName} />
+                                            <AvatarFallback className="bg-gray-100 text-gray-700 text-xs font-bold">
+                                                {initials}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-bold text-gray-900 truncate">
+                                                {workerName}
+                                            </p>
+                                            <p className="text-xs text-gray-500 truncate">
+                                                {projectName} &middot; {lenderName}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-y-1.5 text-xs pt-1">
+                                        <span className="text-gray-500">Date:</span>
+                                        <span className="font-semibold text-gray-900">{formattedDate}</span>
+                                        <span className="text-gray-500">New Shift Hours:</span>
+                                        <span className="font-semibold text-gray-900">
+                                            {suggestion.suggested_start_time_12h} &ndash; {suggestion.suggested_end_time_12h}
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
 
                     <DialogFooter className="gap-2 sm:gap-2 pt-2">
                         <Button
@@ -497,7 +560,7 @@ function CheckoutContent() {
                             variant="outline"
                             disabled={acceptingNewTime}
                             onClick={() => {
-                                setExpiredStartSuggestion(null);
+                                setExpiredStartSuggestions([]);
                                 router.push("/app/cart");
                             }}
                         >
@@ -515,7 +578,7 @@ function CheckoutContent() {
                                     Updating...
                                 </>
                             ) : (
-                                "Accept New Time"
+                                "Change Shift Hours"
                             )}
                         </Button>
                     </DialogFooter>
