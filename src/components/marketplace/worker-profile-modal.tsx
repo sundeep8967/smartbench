@@ -1424,7 +1424,9 @@ export function WorkerProfileModal({
                                 <span>About Me</span>
                             </div>
                             <p className="text-slate-600 text-xs leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
-                                {worker.about_me?.trim() ? worker.about_me : "No background or experience summary provided yet."}
+                                {worker.about_me?.trim() || (typeof (worker.skills as any)?.about_me === "string" && (worker.skills as any).about_me.trim())
+                                    ? (worker.about_me?.trim() || (worker.skills as any).about_me.trim())
+                                    : "No background or experience summary provided yet."}
                             </p>
                         </PopoverContent>
                     </Popover>

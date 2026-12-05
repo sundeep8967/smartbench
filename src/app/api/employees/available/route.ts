@@ -1001,6 +1001,9 @@ export async function GET(request: NextRequest) {
             // Legacy fields (keep for backward compat)
             trade: w.trade,
             skills: w.skills,
+            about_me:
+                (typeof w.about_me === 'string' && w.about_me.trim() ? w.about_me.trim() : null) ||
+                (typeof w.skills?.about_me === 'string' && w.skills.about_me.trim() ? w.skills.about_me.trim() : null),
             tools_equipment: w.tools_equipment,
             languages: w.languages,
 
