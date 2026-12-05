@@ -30,6 +30,7 @@ import Link from "next/link";
 import { EndBookingModal } from "@/components/dashboard/bookings/end-booking-modal";
 import { splitProjectAddress } from "@/lib/utils/format-location";
 import { calcScheduledBreakBreakdown, calcBillableAndNonBillableFromElapsed } from "@/lib/utils/break-policy";
+import { calculateDistance } from "@/lib/services/zip-codes";
 
 export interface SupervisorJobsiteWorker {
     bookingId: string;
@@ -40,6 +41,8 @@ export interface SupervisorJobsiteWorker {
     projectName: string;
     projectId?: string | null;
     projectAddress?: string;
+    projectLat?: number | null;
+    projectLng?: number | null;
     lenderCompanyName?: string;
     shiftStartTime?: string | null;
     shiftEndTime?: string | null;
@@ -1662,9 +1665,33 @@ export function SupervisorJobsiteDashboard({
                                                                 </p>
                                                             </div>
                                                             <div className="flex items-center gap-2 flex-wrap">
-                                                                <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center">
-                                                                    Verified On-Site
-                                                                </span>
+                                                                {(() => {
+                                                                    const pLat = timesheetModalEntry.projectLat;
+                                                                    const pLng = timesheetModalEntry.projectLng;
+                                                                    if (pLat == null || pLng == null) {
+                                                                        return (
+                                                                            <span className="text-xs font-medium px-2.5 py-0.5 bg-gray-50 text-gray-600 border border-gray-200 rounded-full inline-flex items-center">
+                                                                                Site Location Unavailable
+                                                                            </span>
+                                                                        );
+                                                                    }
+                                                                    const distMeters = calculateDistance(ev.gps.lat, ev.gps.lng, pLat, pLng) * 1609.344;
+                                                                    if (distMeters <= 500) {
+                                                                        return (
+                                                                            <span className="text-xs font-medium px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full inline-flex items-center">
+                                                                                Verified On-Site
+                                                                            </span>
+                                                                        );
+                                                                    }
+                                                                    const distLabel = distMeters >= 1000
+                                                                        ? `${(distMeters / 1000).toFixed(1)} km away`
+                                                                        : `${Math.round(distMeters)} m away`;
+                                                                    return (
+                                                                        <span className="text-xs font-medium px-2.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-full inline-flex items-center">
+                                                                            Outside Geofence ({distLabel})
+                                                                        </span>
+                                                                    );
+                                                                })()}
                                                                 <a
                                                                     href={`https://www.google.com/maps?q=${ev.gps.lat},${ev.gps.lng}`}
                                                                     target="_blank"
