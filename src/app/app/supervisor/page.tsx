@@ -70,7 +70,7 @@ export default async function SupervisorPage() {
         .from('bookings')
         .select(`
             *,
-            project:projects(id, name, address),
+            project:projects(id, name, address, lat, lng),
             worker:users!bookings_worker_id_fkey(id, full_name, email, avatar_url),
             lender_company:companies!bookings_lender_company_id_fkey(name)
         `)
@@ -267,6 +267,8 @@ export default async function SupervisorPage() {
                 projectName: b.project?.name || 'Project',
                 projectId: b.project?.id || b.project_id || null,
                 projectAddress: b.project?.address || undefined,
+                projectLat: b.project?.lat ?? null,
+                projectLng: b.project?.lng ?? null,
                 lenderCompanyName: b.lender_company?.name || undefined,
                 shiftStartTime: b.shift_start_time || null,
                 shiftEndTime: b.shift_end_time || null,
