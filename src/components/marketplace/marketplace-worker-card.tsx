@@ -553,6 +553,15 @@ export const MarketplaceWorkerCard = forwardRef<HTMLDivElement, MarketplaceWorke
                                 startDate={worker.start_date}
                                 endDate={worker.end_date}
                                 sameDayOptIn={worker.same_day_opt_in}
+                                lenderBusinessHoursStart={worker.lender_business_hours_start}
+                                lenderBusinessHoursEnd={worker.lender_business_hours_end}
+                                lenderQuietHoursStart={worker.lender_quiet_hours_start}
+                                lenderQuietHoursEnd={worker.lender_quiet_hours_end}
+                                lenderTimezone={worker.lender_timezone}
+                                sameDayNoticeHours={worker.same_day_notice_hours}
+                                earliestStartTime={worker.earliest_start_time}
+                                latestEndTime={worker.latest_end_time}
+                                minimumShiftLengthHours={worker.minimum_shift_length_hours}
                             />
                         </div>
                     </div>
