@@ -4,6 +4,8 @@ import TimeClockClient from "./TimeClockClient";
 import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
 import { resolveBreakPolicy, calcNonBillableBreakMinutes } from "@/lib/utils/break-policy";
 
+export const dynamic = "force-dynamic";
+
 export default async function TimeClockPage({
     searchParams,
 }: {
