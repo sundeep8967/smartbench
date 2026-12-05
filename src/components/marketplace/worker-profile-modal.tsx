@@ -2357,7 +2357,20 @@ export function WorkerProfileModal({
                         </Select>
                     </div>
 
+                    {/* State 0: Prompt when Project is not yet selected */}
+                    {!selectedProjectId && (
+                        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
+                            <p className="font-semibold text-gray-700">
+                                Select a project above
+                            </p>
+                            <p className="text-[11px] text-gray-500 leading-relaxed">
+                                Choose or create a project to select a booking structure, configure shift times, and pick dates.
+                            </p>
+                        </div>
+                    )}
+
                     {/* 2. Select Booking Structure */}
+                    {Boolean(selectedProjectId) && (
                     <div className="space-y-1.5 animate-in fade-in duration-200">
                         <label className="text-xs font-bold text-gray-800 block">
                             2. Select Booking Structure
@@ -2404,9 +2417,10 @@ export function WorkerProfileModal({
                             </button>
                         </div>
                     </div>
+                    )}
 
                     {/* State 1: Prompt when Booking Structure is not yet selected */}
-                    {!hasStructureSelected && (
+                    {Boolean(selectedProjectId) && !hasStructureSelected && (
                         <div className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-xs text-gray-500 space-y-1.5 animate-in fade-in duration-200">
                             <p className="font-semibold text-gray-700">
                                 Select a booking structure above
@@ -2417,8 +2431,8 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 3. Shift Details (Visible when Booking Structure is chosen) */}
-                    {hasStructureSelected && (
+                    {/* 3. Shift Details (Visible when Project and Booking Structure are chosen) */}
+                    {Boolean(selectedProjectId) && hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 3. Shift Details
@@ -2582,7 +2596,7 @@ export function WorkerProfileModal({
                     )}
 
                     {/* 4. Date Selection (State 2: Multi-date vs State 3: Single Start Date) */}
-                    {hasStructureSelected && (
+                    {Boolean(selectedProjectId) && hasStructureSelected && (
                         <div className="space-y-1.5 animate-in fade-in duration-200">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-bold text-gray-800">
@@ -2650,7 +2664,9 @@ export function WorkerProfileModal({
                         </div>
                     )}
 
-                    {/* 5. Select Scope of Work (Placed right before Section 6 Summary) */}
+                    {/* 5. Select Scope of Work (Visible once dates are selected, right before Section 6 Summary) */}
+                    {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && (
+                    <>
                     <div className="space-y-1.5 animate-in fade-in duration-200">
                         <div className="flex items-center gap-1.5">
                             <label className="text-xs font-bold text-gray-800">
@@ -2890,9 +2906,11 @@ export function WorkerProfileModal({
                             </div>
                         )}
                     </div>
+                    </>
+                    )}
 
                     {/* 6. Summary (State 2: Upfront Fixed Dates vs State 3: Ongoing Weekly & Recall Terms) */}
-                    {hasStructureSelected && hasDateSelected && (
+                    {Boolean(selectedProjectId) && hasStructureSelected && hasDateSelected && (
                         <div className="space-y-2 animate-in fade-in duration-200">
                             <label className="text-xs font-bold text-gray-800 block">
                                 {bookingStructure === "fixed" ? "6. Summary" : "6. Summary & Terms"}
