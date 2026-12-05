@@ -3,7 +3,9 @@
 import { useEffect, useState, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertTriangle, Clock } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { CheckoutProgressBar } from "@/components/checkout/checkout-progress-bar";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
 import { CheckoutStep1Company } from "@/components/checkout/checkout-step-1-company";
@@ -55,6 +57,10 @@ function CheckoutContent() {
     const [savedPaymentMethods, setSavedPaymentMethods] = useState<any[]>([]);
     const [paymentMethodId, setPaymentMethodId] = useState<string | null>(null);
     const [bookingResults, setBookingResults] = useState<any[]>([]);
+    const [expiredStartSuggestion, setExpiredStartSuggestion] = useState<any | null>(null);
+    const [acceptingNewTime, setAcceptingNewTime] = useState(false);
+    const [agreementResetKey, setAgreementResetKey] = useState(0);
+    const [modifiedAgreementAlert, setModifiedAgreementAlert] = useState(false);
 
     useEffect(() => {
         initCheckout();
@@ -244,6 +250,10 @@ function CheckoutContent() {
 
             const data = await res.json();
             if (!res.ok) {
+                if (data.code === "START_TIME_EXPIRED" && data.startTimeSuggestion) {
+                    setExpiredStartSuggestion(data.startTimeSuggestion);
+                    return;
+                }
                 throw new Error(data.error || "Failed to authorize booking");
             }
 
@@ -262,6 +272,59 @@ function CheckoutContent() {
             });
         } finally {
             setProcessing(false);
+        }
+    };
+
+    const handleAcceptNewTime = async () => {
+        if (!expiredStartSuggestion) return;
+        setAcceptingNewTime(true);
+        try {
+            const targetItem = cartItems.find((i: any) => i.id === expiredStartSuggestion.cart_item_id);
+            const patchPayload: Record<string, any> = {};
+            if (expiredStartSuggestion.is_override && expiredStartSuggestion.override_date) {
+                const existingSchedules =
+                    targetItem?.shift_schedules && typeof targetItem.shift_schedules === "object"
+                        ? { ...targetItem.shift_schedules }
+                        : {};
+                const prevDay = existingSchedules[expiredStartSuggestion.override_date] || {};
+                existingSchedules[expiredStartSuggestion.override_date] = {
+                    ...prevDay,
+                    start_time: expiredStartSuggestion.suggested_start_time_24h,
+                    end_time: expiredStartSuggestion.suggested_end_time_24h,
+                };
+                patchPayload.shift_schedules = existingSchedules;
+            } else {
+                patchPayload.shift_start_time = expiredStartSuggestion.suggested_start_time_24h;
+                patchPayload.shift_end_time = expiredStartSuggestion.suggested_end_time_24h;
+            }
+
+            const patchRes = await fetch(`/api/cart/${expiredStartSuggestion.cart_item_id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(patchPayload),
+            });
+            const patchData = await patchRes.json().catch(() => ({}));
+            if (!patchRes.ok) {
+                throw new Error(patchData.error || "Failed to update start time");
+            }
+
+            const cartRes = await fetch("/api/cart");
+            if (cartRes.ok) {
+                const updatedItems = await cartRes.json();
+                setCartItems(updatedItems);
+            }
+
+            setExpiredStartSuggestion(null);
+            setAgreementResetKey((k) => k + 1);
+            setModifiedAgreementAlert(true);
+        } catch (err: any) {
+            toast({
+                title: "Unable to Update Time",
+                description: err?.message || "Please return to your cart and adjust the shift time.",
+                variant: "destructive",
+            });
+        } finally {
+            setAcceptingNewTime(false);
         }
     };
 
@@ -369,6 +432,8 @@ function CheckoutContent() {
                                 onConfirmBooking={handleConfirmBooking}
                                 processing={processing}
                                 onBack={() => setStep(6)}
+                                agreementResetKey={agreementResetKey}
+                                modifiedAgreementAlert={modifiedAgreementAlert}
                             />
                         )}
                     </div>
@@ -398,6 +463,64 @@ function CheckoutContent() {
                     });
                 }}
             />
+
+            {/* Start Time Expired Recovery Modal */}
+            <Dialog open={!!expiredStartSuggestion} onOpenChange={(open) => { if (!open && !acceptingNewTime) setExpiredStartSuggestion(null); }}>
+                <DialogContent className="sm:max-w-md bg-white">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
+                            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                            Shift Start Time Update Required
+                        </DialogTitle>
+                        <DialogDescription className="text-xs text-gray-600 pt-1 leading-relaxed">
+                            The scheduled start time ({expiredStartSuggestion?.current_start_time_12h}) for{" "}
+                            <span className="font-semibold text-gray-900">{expiredStartSuggestion?.worker_name}</span>{" "}
+                            is no longer within the required Same-Day SLA &amp; notice window.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {expiredStartSuggestion && (
+                        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-blue-700" />
+                                Suggested Next Valid Shift Window
+                            </p>
+                            <p className="text-sm font-extrabold text-gray-900">
+                                {expiredStartSuggestion.suggested_start_time_12h} – {expiredStartSuggestion.suggested_end_time_12h}
+                            </p>
+                        </div>
+                    )}
+
+                    <DialogFooter className="gap-2 sm:gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={acceptingNewTime}
+                            onClick={() => {
+                                setExpiredStartSuggestion(null);
+                                router.push("/app/cart");
+                            }}
+                        >
+                            Cancel Booking
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={acceptingNewTime}
+                            onClick={handleAcceptNewTime}
+                            className="bg-[#1e3a8a] hover:bg-[#172554] text-white"
+                        >
+                            {acceptingNewTime ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Updating...
+                                </>
+                            ) : (
+                                "Accept New Time"
+                            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
