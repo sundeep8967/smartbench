@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
+import { computeEarliestPossibleArrival, type SlaConfig } from "@/lib/services/sla";
 
 export async function GET(request: NextRequest) {
     const supabase = await createClient();
@@ -84,21 +85,25 @@ export async function GET(request: NextRequest) {
     // 4. Verify worker availability records & calendar dates
     const { data: workerAvailabilityList } = await (adminDb as any)
         .from('worker_availability')
-        .select('worker_id, available_dates, is_active')
+        .select('worker_id, available_dates, is_active, same_day_notice_hours')
         .in('worker_id', workerIds);
 
-    const availMap = new Map<string, { available_dates?: string[]; is_active?: boolean }>();
+    const availMap = new Map<string, { available_dates?: string[]; is_active?: boolean; same_day_notice_hours?: number | null }>();
     (workerAvailabilityList || []).forEach((a: any) => {
         availMap.set(a.worker_id, a);
     });
 
-    // 5. Fetch lender company timezones to compute "today" per lender
+    // 5. Fetch lender company timezones and SLA hours to compute "today" and same-day arrival per lender
     const allLenderCompanyIds = Array.from(new Set(Array.from(workerCompanyIdMap.values())));
     const { data: lenderCompaniesData } = allLenderCompanyIds.length > 0
-        ? await adminDb.from('companies').select('id, timezone').in('id', allLenderCompanyIds)
+        ? await adminDb.from('companies').select('id, timezone, business_hours_start, business_hours_end, quiet_hours_start, quiet_hours_end').in('id', allLenderCompanyIds)
         : { data: [] };
     const lenderTzMap = new Map<string, string>();
-    (lenderCompaniesData || []).forEach((c: any) => lenderTzMap.set(c.id, c.timezone || "America/Chicago"));
+    const lenderCompanyMap = new Map<string, any>();
+    (lenderCompaniesData || []).forEach((c: any) => {
+        lenderTzMap.set(c.id, c.timezone || "America/Chicago");
+        lenderCompanyMap.set(c.id, c);
+    });
 
     // 6. Check existing overlapping bookings for workers
     const { data: activeBookings } = await adminDb
@@ -311,6 +316,60 @@ export async function GET(request: NextRequest) {
             });
             errors.push(`${workerName}: Selected date ${formattedPastDate} has already passed. Please update your booking dates.`);
             continue;
+        }
+
+        // A2. Same-Day SLA + Notice Earliest Start Time Check (catch expired same-day cart items before /app/checkout)
+        const availForSla = availMap.get(item.worker_id);
+        if (checkDates.includes(todayStrInLenderTz)) {
+            const lenderComp = lenderCId ? lenderCompanyMap.get(lenderCId) : null;
+            const slaConfig: SlaConfig = {
+                businessHoursStart: String(lenderComp?.business_hours_start || "07:00").slice(0, 5),
+                businessHoursEnd: String(lenderComp?.business_hours_end || "17:00").slice(0, 5),
+                quietHoursStart: String(lenderComp?.quiet_hours_start || "20:00").slice(0, 5),
+                quietHoursEnd: String(lenderComp?.quiet_hours_end || "05:00").slice(0, 5),
+                timezone: tz,
+            };
+            const noticeHours = Number(availForSla?.same_day_notice_hours ?? 1.5);
+            const now = new Date();
+            const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
+            const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
+
+            const h24Parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: tz,
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            }).formatToParts(arrivalDate);
+            const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0) % 24;
+            const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
+            const earliestArrivalMinutes = arrH24 * 60 + arrM;
+            const arrAmpm = arrH24 >= 12 ? "PM" : "AM";
+            const arrH12 = arrH24 % 12 === 0 ? 12 : arrH24 % 12;
+            const formattedArrival = `${String(arrH12).padStart(2, "0")}:${String(arrM).padStart(2, "0")} ${arrAmpm}`;
+
+            const itemAny = item as any;
+            const todaySched = itemAny.shift_schedules && typeof itemAny.shift_schedules === "object"
+                ? itemAny.shift_schedules[todayStrInLenderTz]
+                : null;
+            const effectiveStartTime = todaySched?.start_time || itemAny.shift_start_time;
+
+            if (arrDateStr > todayStrInLenderTz) {
+                const reason = `Same-day booking for today is no longer available (earliest allowable arrival is ${formattedArrival} on ${arrDateStr}). Please edit the schedule.`;
+                invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason });
+                errors.push(`${workerName}: ${reason}`);
+                continue;
+            }
+
+            if (effectiveStartTime) {
+                const [sh, sm] = String(effectiveStartTime).split(':').map(Number);
+                const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
+                if (shiftStartMinutes < earliestArrivalMinutes) {
+                    const reason = `Shift starting at ${String(effectiveStartTime).slice(0, 5)} requires start at or after ${formattedArrival} (30-min SLA + ${noticeHours}h notice). Please edit the schedule.`;
+                    invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason });
+                    errors.push(`${workerName}: ${reason}`);
+                    continue;
+                }
+            }
         }
 
         // B. Real-time Calendar Availability: Verify worker hasn't been unlisted or had dates removed
