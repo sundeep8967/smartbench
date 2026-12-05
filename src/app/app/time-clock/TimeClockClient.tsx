@@ -831,7 +831,6 @@ export default function TimeClockClient({
         const localTodayDateString = new Date(currentTimeMs).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
         return (recentShifts || []).find((s) => {
             if (s.status !== 'Reported_Sick' && s.status !== 'Cancelled') return false;
-            if (activeBooking?.id && (s as any).booking_id === activeBooking.id) return true;
             const shiftDateStr = new Date(s.clock_in).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
             return shiftDateStr === localTodayDateString;
         }) || null;
@@ -1042,6 +1041,7 @@ export default function TimeClockClient({
     const shiftTiming = useMemo(() => {
         if (optimisticActiveShift || isShiftCompletedToday || isShiftCancelledToday || !activeBooking) {
             return {
+                isShiftTooFarAway: false,
                 isShiftMoreThanOneHourAway: false,
                 isShiftWithinOneHour: false,
                 isShiftExpired: false,
@@ -1056,8 +1056,11 @@ export default function TimeClockClient({
         // Fall back to access_window if shift_start_time is not set
         if (startMins === null) {
             if (activeBooking.access_window?.open) {
-                const isMore = currentTimeMs < new Date(activeBooking.access_window.open).getTime();
+                const openMs = new Date(activeBooking.access_window.open).getTime();
+                const isTooFar = currentTimeMs < openMs - 15 * 60 * 60 * 1000;
+                const isMore = !isTooFar && currentTimeMs < openMs;
                 return {
+                    isShiftTooFarAway: isTooFar,
                     isShiftMoreThanOneHourAway: isMore,
                     isShiftWithinOneHour: false,
                     isShiftExpired: false,
@@ -1065,6 +1068,7 @@ export default function TimeClockClient({
                 };
             }
             return {
+                isShiftTooFarAway: false,
                 isShiftMoreThanOneHourAway: false,
                 isShiftWithinOneHour: false,
                 isShiftExpired: false,
@@ -1112,13 +1116,16 @@ export default function TimeClockClient({
             }
         }
 
+        const sixteenHoursBeforeStart = schedStart.getTime() - 16 * 60 * 60 * 1000;
         const oneHourBeforeStart = schedStart.getTime() - 60 * 60 * 1000;
-        const isShiftMoreThanOneHourAway = currentTimeMs < oneHourBeforeStart;
+        const isShiftTooFarAway = currentTimeMs < sixteenHoursBeforeStart;
+        const isShiftMoreThanOneHourAway = currentTimeMs >= sixteenHoursBeforeStart && currentTimeMs < oneHourBeforeStart;
         const isShiftWithinOneHour = currentTimeMs >= oneHourBeforeStart && currentTimeMs < schedStart.getTime();
-        const isShiftExpired = !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && currentTimeMs > schedEnd.getTime();
+        const isShiftExpired = !isShiftTooFarAway && !isShiftMoreThanOneHourAway && !isShiftWithinOneHour && currentTimeMs > schedEnd.getTime();
         const nextShiftDateStr = `${schedDate.getFullYear()}-${pad(schedDate.getMonth() + 1)}-${pad(schedDate.getDate())}`;
 
         return {
+            isShiftTooFarAway,
             isShiftMoreThanOneHourAway,
             isShiftWithinOneHour,
             isShiftExpired,
@@ -1126,6 +1133,7 @@ export default function TimeClockClient({
         };
     }, [optimisticActiveShift, isShiftCompletedToday, isShiftCancelledToday, activeBooking, currentTimeMs]);
 
+    const isShiftTooFarAway = shiftTiming.isShiftTooFarAway;
     const isShiftMoreThanOneHourAway = shiftTiming.isShiftMoreThanOneHourAway;
     const isShiftWithinOneHour = shiftTiming.isShiftWithinOneHour;
     const isShiftExpired = shiftTiming.isShiftExpired;
@@ -1649,7 +1657,7 @@ export default function TimeClockClient({
 
     // ─── Render ───────────────────────────────────────────────────────────────
 
-    const isTotallyEmpty = !optimisticActiveShift && (!activeBooking || isCancelledShiftExpired || isCompletedShiftExpired);
+    const isTotallyEmpty = !optimisticActiveShift && (!activeBooking || isCancelledShiftExpired || isCompletedShiftExpired || (isShiftTooFarAway && !isShiftCompletedToday && !isShiftCancelledToday));
 
     return (
         <div className="w-full space-y-dynamic">
