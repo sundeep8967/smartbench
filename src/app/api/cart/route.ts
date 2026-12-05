@@ -56,15 +56,22 @@ export async function GET(request: NextRequest) {
 
         const ratesMap = new Map((currentRates || []).map(r => [r.worker_id, r.hourly_rate]));
 
+        const rateSyncPromises: PromiseLike<any>[] = [];
         for (const item of cartItems) {
             const currentRate = ratesMap.get(item.worker_id);
             if (currentRate !== undefined && currentRate !== item.hourly_rate) {
                 item.hourly_rate = currentRate;
-                supabase.from('cart_items')
-                    .update({ hourly_rate: currentRate })
-                    .eq('id', item.id)
-                    .then();
-            }}
+                rateSyncPromises.push(
+                    adminSupabase.from('cart_items')
+                        .update({ hourly_rate: currentRate })
+                        .eq('id', item.id)
+                        .eq('borrower_company_id', member.company_id)
+                );
+            }
+        }
+        if (rateSyncPromises.length > 0) {
+            await Promise.all(rateSyncPromises);
+        }
         const { data: certsData } = await adminSupabase
             .from('worker_certifications')
             .select(`
@@ -218,7 +225,7 @@ export async function GET(request: NextRequest) {
         });
 
         // Fetch worker availability (Legal.md §2, available_dates for calendar display + per-worker listing overrides)
-        const { data: availabilityRecords } = await supabase
+        const { data: availabilityRecords } = await adminSupabase
             .from('worker_availability')
             .select('worker_id, available_dates, blocked_dates, start_date, end_date, minimum_shift_length_hours, trial_policy, no_show_fee_hours, cancellation_tier_id')
             .in('worker_id', employeeIds)
@@ -753,7 +760,18 @@ export async function POST(request: NextRequest) {
         project_id,
         weather_dependent,
         weather_condition,
+        shift_hours,
+        shift_schedules,
     } = body;
+
+    const sanitizedShiftHours =
+        shift_hours !== undefined && shift_hours !== null && Number.isFinite(Number(shift_hours)) && Number(shift_hours) > 0
+            ? Number(shift_hours)
+            : null;
+    const sanitizedShiftSchedules =
+        shift_schedules && typeof shift_schedules === 'object' && !Array.isArray(shift_schedules)
+            ? shift_schedules
+            : {};
 
     // Insert
     const { data, error } = await supabase
@@ -761,11 +779,13 @@ export async function POST(request: NextRequest) {
         .insert({
             borrower_company_id: member.company_id,
             worker_id: employee_id,
-            hourly_rate,
+            hourly_rate: verifiedHourlyRate,
             start_date,
             end_date,
             ...(shift_start_time ? { shift_start_time } : {}),
             ...(shift_end_time ? { shift_end_time } : {}),
+            ...(sanitizedShiftHours !== null ? { shift_hours: sanitizedShiftHours } : {}),
+            shift_schedules: sanitizedShiftSchedules,
             booking_type: booking_type === 'long' || booking_type === 'Long-Term' ? 'Long-Term' : 'Short-Term',
             ...(role_title ? { role_title } : {}),
             ...(specialty ? { specialty } : {}),

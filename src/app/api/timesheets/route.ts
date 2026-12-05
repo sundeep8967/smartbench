@@ -378,7 +378,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json(data);
 
     } else if (action === "edit") {
-        const { field, new_time, reason } = body;
+        const { field, new_time, reason, timezone, break_index } = body;
         if (!field || !new_time) {
             return NextResponse.json({ error: "field and new_time required for edit" }, { status: 400 });
         }
@@ -404,13 +404,33 @@ export async function PATCH(request: NextRequest) {
             return NextResponse.json({ error: "Verified timesheets cannot be edited" }, { status: 400 });
         }
 
-        // Construct ISO timestamp for the new time on the same date as clock_in
-        const baseDateStr = currentEntry.clock_in ? currentEntry.clock_in.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        // Construct ISO timestamp for the new time on the same date as clock_in in the target timezone
+        const targetTz = typeof timezone === 'string' && timezone.trim() ? timezone.trim() : 'America/Chicago';
+        const baseDateStr = (() => {
+            if (!currentEntry.clock_in) return new Date().toISOString().slice(0, 10);
+            try {
+                return new Intl.DateTimeFormat('en-CA', { timeZone: targetTz }).format(new Date(currentEntry.clock_in));
+            } catch {
+                return currentEntry.clock_in.slice(0, 10);
+            }
+        })();
+
         let newISO: string;
         if (new_time.includes("T")) {
             newISO = new Date(new_time).toISOString();
         } else {
-            newISO = new Date(`${baseDateStr}T${new_time}:00`).toISOString();
+            const [y, m, d] = baseDateStr.split('-').map(Number);
+            const [hh, mm] = String(new_time).split(':').map(Number);
+            const approxUtc = new Date(Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0));
+            let offsetMs = 0;
+            try {
+                const utcDate = new Date(approxUtc.toLocaleString('en-US', { timeZone: 'UTC' }));
+                const tzDate = new Date(approxUtc.toLocaleString('en-US', { timeZone: targetTz }));
+                offsetMs = tzDate.getTime() - utcDate.getTime();
+            } catch {
+                offsetMs = 0;
+            }
+            newISO = new Date(approxUtc.getTime() - offsetMs).toISOString();
         }
 
         const originalValue = (currentEntry as any)[field] ?? null;
@@ -434,12 +454,40 @@ export async function PATCH(request: NextRequest) {
             updated_at: now,
         };
 
-        // Recalculate total_break_minutes if editing break times
+        // Recalculate total_break_minutes and sync [BREAKS_JSON] if editing break times
         if (field === 'break_start' || field === 'break_end') {
             const bStart = field === 'break_start' ? new Date(newISO) : (currentEntry.break_start ? new Date(currentEntry.break_start) : null);
             const bEnd = field === 'break_end' ? new Date(newISO) : (currentEntry.break_end ? new Date(currentEntry.break_end) : null);
             if (bStart && bEnd && bEnd > bStart) {
                 updatePayload.total_break_minutes = Math.round((bEnd.getTime() - bStart.getTime()) / 60000);
+            }
+
+            if (typeof currentEntry.notes === 'string' && currentEntry.notes.includes('[BREAKS_JSON:')) {
+                const match = currentEntry.notes.match(/\[BREAKS_JSON:(\[[\s\S]*?\])\]/);
+                if (match && match[1]) {
+                    try {
+                        const breaksArr = JSON.parse(match[1]);
+                        if (Array.isArray(breaksArr) && breaksArr.length > 0) {
+                            const idx = Number.isInteger(break_index) && break_index >= 0 && break_index < breaksArr.length ? break_index : 0;
+                            const targetBreak = { ...(breaksArr[idx] || {}) };
+                            if (field === 'break_start') targetBreak.start = newISO;
+                            if (field === 'break_end') targetBreak.end = newISO;
+                            if (targetBreak.start && targetBreak.end) {
+                                const dur = Math.round((new Date(targetBreak.end).getTime() - new Date(targetBreak.start).getTime()) / 60000);
+                                if (dur >= 0) targetBreak.duration_minutes = dur;
+                            }
+                            breaksArr[idx] = targetBreak;
+                            const totalFromBreaks = breaksArr.reduce((sum: number, b: any) => sum + (Number(b.duration_minutes) || 0), 0);
+                            if (totalFromBreaks > 0) {
+                                updatePayload.total_break_minutes = totalFromBreaks;
+                            }
+                            const cleanedNotes = currentEntry.notes.replace(/\[BREAKS_JSON:\[[\s\S]*?\]\]/g, '').trim();
+                            updatePayload.notes = `${cleanedNotes ? cleanedNotes + ' ' : ''}[BREAKS_JSON:${JSON.stringify(breaksArr)}]`;
+                        }
+                    } catch {
+                        // Ignore malformed [BREAKS_JSON]
+                    }
+                }
             }
         }
 

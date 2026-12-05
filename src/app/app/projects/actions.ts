@@ -75,11 +75,16 @@ export async function deleteProjectAction(projectId: string): Promise<{ success?
             return { error: "Only admins can delete projects" };
         }
 
-        const { error } = await supabase
+        if (!projectId) {
+            return { error: "Missing project ID" };
+        }
+
+        const { data: deleted, error } = await supabase
             .from('projects')
             .delete()
             .eq('id', projectId)
-            .eq('company_id', member.company_id);
+            .eq('company_id', member.company_id)
+            .select('id');
 
         if (error) {
             if (error.code === '23503') {
@@ -89,6 +94,10 @@ export async function deleteProjectAction(projectId: string): Promise<{ success?
                 return { error: "Cannot delete this project because it has existing bookings, work orders, or time entries." };
             }
             return { error: error.message };
+        }
+
+        if (!deleted || deleted.length === 0) {
+            return { error: "Project not found or already deleted." };
         }
 
         revalidatePath("/app/projects");
@@ -169,11 +178,16 @@ export async function bulkDeleteProjectsAction(projectIds: string[]): Promise<{ 
             return { error: "Only admins can delete projects" };
         }
 
-        const { error } = await supabase
+        if (!Array.isArray(projectIds) || projectIds.length === 0) {
+            return { error: "No projects selected for deletion." };
+        }
+
+        const { data: deleted, error } = await supabase
             .from('projects')
             .delete()
             .in('id', projectIds)
-            .eq('company_id', member.company_id);
+            .eq('company_id', member.company_id)
+            .select('id');
 
         if (error) {
             if (error.code === '23503') {
@@ -183,6 +197,10 @@ export async function bulkDeleteProjectsAction(projectIds: string[]): Promise<{ 
                 return { error: "One or more selected projects have existing bookings, work orders, or time entries and cannot be deleted." };
             }
             return { error: error.message };
+        }
+
+        if (!deleted || deleted.length === 0) {
+            return { error: "No matching projects found to delete." };
         }
 
         revalidatePath("/app/projects");

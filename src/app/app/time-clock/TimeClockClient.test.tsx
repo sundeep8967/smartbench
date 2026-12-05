@@ -1262,7 +1262,7 @@ describe('TimeClockClient', () => {
             />
         );
 
-        expect(screen.getByRole('button', { name: /clock in/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /take photo & clock in/i })).toBeInTheDocument();
         expect(screen.getByText("Today's Shift")).toBeInTheDocument();
         expect(screen.getByText('Supervisor Off Site')).toBeInTheDocument();
         expect(screen.queryByText(/checked in on site/i)).not.toBeInTheDocument();

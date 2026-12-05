@@ -27,8 +27,9 @@ function timeStringToNumber(timeStr: string | null | undefined): number {
 }
 
 function numberToTimeString(num: number): string {
-    const hours = Math.floor(num);
-    const minutes = Math.round((num - hours) * 60);
+    const totalMinutes = Math.round(num * 60);
+    const hours = Math.floor(totalMinutes / 60) % 24;
+    const minutes = totalMinutes % 60;
     return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
 }
 
@@ -62,8 +63,8 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
         city: project.city || "",
         state: project.state || "",
         zip: project.zip || "",
-        lat: project.lat as number | undefined,
-        lng: project.lng as number | undefined,
+        lat: (project.lat ?? undefined) as number | undefined,
+        lng: (project.lng ?? undefined) as number | undefined,
         timezone: project.timezone || "America/Chicago",
         daily_start_time: project.daily_start_time || "06:00",
         meeting_instructions: project.meeting_instructions || "",
@@ -100,8 +101,8 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                 city: project.city || "",
                 state: project.state || "",
                 zip: project.zip || "",
-                lat: project.lat as number | undefined,
-                lng: project.lng as number | undefined,
+                lat: (project.lat ?? undefined) as number | undefined,
+                lng: (project.lng ?? undefined) as number | undefined,
                 timezone: project.timezone || "America/Chicago",
                 daily_start_time: project.daily_start_time || "06:00",
                 meeting_instructions: project.meeting_instructions || "",
@@ -115,7 +116,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
         setLoading(true);
 
         try {
-            if (formData.lat === undefined || formData.lng === undefined) {
+            if (formData.lat == null || formData.lng == null) {
                 toast({
                     title: "Invalid Address Selection",
                     description: "Please select an address from the Google Maps dropdown to ensure accurate coordinates.",
@@ -239,7 +240,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                     </div>
 
                     {/* Confirm Meeting Location / Map */}
-                    {formData.lat !== undefined && formData.lng !== undefined && (
+                    {formData.lat != null && formData.lng != null && (
                         <div className="space-y-2 pt-1">
                             <div className="flex items-center justify-between">
                                 <Label className="text-sm font-bold text-gray-800">Confirm Meeting Location</Label>
@@ -252,7 +253,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                                             ? "border-green-500 text-green-700 bg-green-50 hover:bg-green-100 hover:text-green-800 font-bold"
                                             : "bg-primary text-white hover:bg-primary/90"
                                     }`}
-                                    disabled={!isPinMoved || isPinConfirmed}
+                                    disabled={isPinConfirmed}
                                     onClick={() => setIsPinConfirmed(true)}
                                 >
                                     {isPinConfirmed ? "Confirmed ✓" : "Confirm Pin"}
@@ -390,7 +391,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                         </Button>
                         <Button
                             type="submit"
-                            disabled={loading || (formData.lat !== undefined && !isPinConfirmed)}
+                            disabled={loading || (formData.lat != null && !isPinConfirmed)}
                             className="h-10 px-5 text-sm font-semibold bg-primary hover:bg-primary/90 text-white rounded-lg shadow-sm"
                         >
                             {loading ? (

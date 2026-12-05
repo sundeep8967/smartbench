@@ -297,7 +297,35 @@ export async function POST(request: NextRequest) {
             }
 
             const billableHoursPerDay = Math.max(rawHoursPerDay, minimumBillableHoursPerDay);
-            const estimatedHours = diffDays * billableHoursPerDay;
+            const itemShiftSchedules = (item as any).shift_schedules;
+            let estimatedHours = diffDays * billableHoursPerDay;
+            if (
+                selectedDatesList &&
+                selectedDatesList.length > 0 &&
+                itemShiftSchedules &&
+                typeof itemShiftSchedules === 'object'
+            ) {
+                estimatedHours = selectedDatesList.reduce((sum: number, dStr: string) => {
+                    const sched = itemShiftSchedules[dStr];
+                    let dayHours = rawHoursPerDay;
+                    if (sched) {
+                        if (sched.hours != null && Number.isFinite(Number(sched.hours)) && Number(sched.hours) > 0) {
+                            dayHours = Number(sched.hours);
+                        } else if (sched.start_time && sched.end_time) {
+                            const [csh, csm] = String(sched.start_time).split(':').map(Number);
+                            const [ceh, cem] = String(sched.end_time).split(':').map(Number);
+                            if (!isNaN(csh) && !isNaN(ceh)) {
+                                let elapsed = (ceh * 60 + (cem || 0)) - (csh * 60 + (csm || 0));
+                                if (elapsed <= 0) elapsed += 24 * 60;
+                                const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+                                const net = Math.max(0, elapsed - unpaid);
+                                if (net > 0) dayHours = net / 60;
+                            }
+                        }
+                    }
+                    return sum + Math.max(dayHours, minimumBillableHoursPerDay);
+                }, 0);
+            }
 
             const totalAmountCents = Math.round(item.hourly_rate * 100 * estimatedHours);
             const fees = calculateServiceFee(totalAmountCents);

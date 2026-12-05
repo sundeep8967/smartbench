@@ -18,7 +18,7 @@ export default async function SupervisorPage() {
 
     const { data: members } = await supabase
         .from('company_members')
-        .select('company_id, roles, company:companies!company_members_company_id_fkey(name)')
+        .select('company_id, roles, company:companies!company_members_company_id_fkey(name, timezone)')
         .eq('user_id', user.id)
         .eq('status', 'Active');
 
@@ -45,13 +45,19 @@ export default async function SupervisorPage() {
         redirect("/app/time-clock");
     }
 
+    const companyTimezone = (member?.company as any)?.timezone || 'America/Chicago';
     const now = new Date();
     const twelveHoursLater = new Date(now.getTime() + 12 * 60 * 60 * 1000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const toLocalDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toCompanyDateStr = (d: Date) => {
+        try {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: companyTimezone }).format(d);
+        } catch {
+            return d.toISOString().split('T')[0];
+        }
+    };
 
-    const todayStr = toLocalDateStr(now);
-    const tomorrowStr = toLocalDateStr(twelveHoursLater);
+    const todayStr = toCompanyDateStr(now);
+    const tomorrowStr = toCompanyDateStr(twelveHoursLater);
     const adminSupabase = await createAdminClient();
 
     // Check if supervisor has a personal booking today so the UI can display a quick link to their personal time clock
@@ -141,7 +147,7 @@ export default async function SupervisorPage() {
         }
 
         // Fetch safety orientation completions, worker on-site arrival check-ins ("I'm Here"), and early start requests
-        const todayDateStr = new Date().toISOString().split('T')[0];
+        const todayDateStr = todayStr;
         const [safetyAgreements, workerCheckinAgreements, earlyStartAgreements] = await Promise.all([
             adminSupabase
                 .from('user_agreements' as any)
@@ -209,34 +215,35 @@ export default async function SupervisorPage() {
 
         const allProjects = Array.from(activeProjectMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-        // Map each booking to a SupervisorJobsiteWorker row (excluding workers whose shift timesheet is already Verified/approved)
+        // Map each booking to a SupervisorJobsiteWorker row (excluding workers whose shift timesheet today is already Verified/approved)
         const supervisorWorkers = (jobsiteBookings as any[]).map((b: any): SupervisorJobsiteWorker | null => {
-            const workerEntries = (jobsiteEntries || []).filter(e => e.booking_id === b.id);
-            const activeEntry = workerEntries.find(e => e.status === 'Active' && !e.clock_out);
-            const latestCompleted = workerEntries.find(e => e.clock_out);
+            const allBookingEntries = (jobsiteEntries || []).filter(e => e.booking_id === b.id);
+            const activeEntry = allBookingEntries.find(e => e.status === 'Active' && !e.clock_out);
+            const todayCompletedEntries = allBookingEntries.filter((e) => {
+                if (!e.clock_out) return false;
+                return toCompanyDateStr(new Date(e.clock_out)) === todayStr || (e.clock_in && toCompanyDateStr(new Date(e.clock_in)) === todayStr);
+            });
+            const latestCompletedToday = todayCompletedEntries[0] || null;
 
-            if (!activeEntry && latestCompleted?.clock_out && String(latestCompleted.status).toLowerCase() === 'verified') {
-                const companyTz = (member?.company as any)?.timezone || 'America/Chicago';
-                let verifiedLocalDate = '';
-                try {
-                    verifiedLocalDate = new Intl.DateTimeFormat('en-CA', { timeZone: companyTz }).format(new Date(latestCompleted.clock_out));
-                } catch {
-                    verifiedLocalDate = String(latestCompleted.clock_out).split('T')[0];
-                }
-                if (!b.end_date || b.end_date <= todayStr || verifiedLocalDate === todayStr) {
-                    return null;
-                }
+            if (!activeEntry && latestCompletedToday && String(latestCompletedToday.status).toLowerCase() === 'verified') {
+                return null;
             }
 
             let status: SupervisorJobsiteWorker['status'] = 'Not_Clocked_In';
-            let currentEntry = activeEntry || latestCompleted || null;
+            let currentEntry: any = activeEntry || latestCompletedToday || null;
 
             if (activeEntry) {
                 if (activeEntry.break_start) status = 'On_Break';
                 else if (activeEntry.travel_start) status = 'Traveling';
                 else status = 'Clocked_In';
-            } else if (latestCompleted) {
-                status = 'Pending_Verification';
+            } else if (latestCompletedToday) {
+                const rawStatus = String(latestCompletedToday.status || '');
+                if (['Reported_Sick', 'Cancelled', 'No_Show', 'Disputed'].includes(rawStatus)) {
+                    status = 'Not_Clocked_In';
+                    currentEntry = null;
+                } else {
+                    status = 'Pending_Verification';
+                }
             }
 
             const parseGps = (raw: any): { lat: number; lng: number } | null => {

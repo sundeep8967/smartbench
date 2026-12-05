@@ -42,7 +42,7 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
                 name: comp.name || "Lending Contractor",
                 logo_url: comp.logo_url || null,
                 address: formattedAddress,
-                trial_policy: comp.trial_policy || item.trial_policy || "None",
+                trial_policy: item.worker_availability?.trial_policy || comp.trial_policy || item.trial_policy || "None",
                 total_bookings: comp.total_bookings ?? 0,
                 total_shifts: comp.total_shifts ?? 0,
                 rating: comp.rating ? Number(comp.rating).toFixed(1) : null,

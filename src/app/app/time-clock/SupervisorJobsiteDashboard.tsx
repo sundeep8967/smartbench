@@ -499,13 +499,14 @@ export function SupervisorJobsiteDashboard({
         setEditSaving(true);
         try {
             const res = await fetch("/api/timesheets", {
-                method: "POST",
+                method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     time_entry_id: editModal.timeEntryId,
                     action: "edit",
                     field: editModal.field,
                     new_time: editTimeInput,
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                     reason: editReasonInput || "Supervisor edit from Project Time Clock",
                 }),
             });
