@@ -80,7 +80,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both">
                 <div className="md:col-span-2 space-y-6">
-                    <Card noPadding>
+                    <Card className="overflow-hidden shadow-sm" noPadding>
                         <CardHeader className="px-dynamic py-4 border-b border-card-border bg-white">
                             <CardTitle>Project Details</CardTitle>
                         </CardHeader>

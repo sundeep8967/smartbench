@@ -67,28 +67,30 @@ export function ProjectWorkingHoursView({
             </div>
 
             {/* Visual 36-Hour Slider Bar (Read-only, matching create/edit dialog) */}
-            <div className="relative px-1 py-1">
-                <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-200">
+            <div className="px-1 py-1 space-y-1.5">
+                <div className="relative flex items-center h-4 w-full">
+                    <div className="relative h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                        <div
+                            className="absolute h-full rounded-full bg-primary"
+                            style={{
+                                left: `${leftPercent}%`,
+                                width: `${widthPercent}%`,
+                            }}
+                        />
+                    </div>
+                    {/* Thumb markers */}
                     <div
-                        className="absolute h-full rounded-full bg-primary"
-                        style={{
-                            left: `${leftPercent}%`,
-                            width: `${widthPercent}%`,
-                        }}
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full border-2 border-primary bg-white shadow-md pointer-events-none"
+                        style={{ left: `calc(${leftPercent}% + ${8 - (leftPercent / 100) * 16}px)` }}
+                    />
+                    <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full border-2 border-primary bg-white shadow-md pointer-events-none"
+                        style={{ left: `calc(${leftPercent + widthPercent}% + ${8 - ((leftPercent + widthPercent) / 100) * 16}px)` }}
                     />
                 </div>
-                {/* Thumb markers */}
-                <div
-                    className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-primary bg-white shadow-md pointer-events-none"
-                    style={{ left: `calc(${leftPercent}% - 8px)` }}
-                />
-                <div
-                    className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-primary bg-white shadow-md pointer-events-none"
-                    style={{ left: `calc(${leftPercent + widthPercent}% - 8px)` }}
-                />
 
                 {/* 36-Hour Timeline labels */}
-                <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-gray-400 mt-2 px-0.5">
+                <div className="flex justify-between text-[10px] sm:text-[11px] font-bold text-gray-400 px-0.5">
                     <span>12 AM</span>
                     <span>6 AM</span>
                     <span>12 PM</span>
