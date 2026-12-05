@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { ShieldAlert, Edit2, Loader2, RefreshCw, CheckCircle2, AlertTriangle, Layers } from "lucide-react";
+import { ShieldAlert, Edit2, Loader2, RefreshCw, CheckCircle2, AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface CancellationTier {
@@ -36,6 +36,8 @@ export function CancellationTiersManager() {
     const { toast } = useToast();
     const { data, isLoading, error, mutate } = useSWR<{ tiers: CancellationTier[] }>("/api/cancellation-tiers", fetcher);
     const [editingTier, setEditingTier] = useState<CancellationTier | null>(null);
+    const [isCreating, setIsCreating] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
     // Form inputs for edit modal
@@ -48,6 +50,7 @@ export function CancellationTiersManager() {
     const [minNotice, setMinNotice] = useState<number>(0);
 
     const handleOpenEdit = (tier: CancellationTier) => {
+        setIsCreating(false);
         setEditingTier(tier);
         setFormName(tier.name);
         setFeeLt12(Number(tier.fee_pct_lt_12h ?? tier.fee_percent_lt_12h ?? 0));
@@ -58,17 +61,67 @@ export function CancellationTiersManager() {
         setMinNotice(Number(tier.min_notice_hours ?? 24));
     };
 
+    const handleOpenCreate = () => {
+        setEditingTier(null);
+        setIsCreating(true);
+        setFormName("");
+        setFeeLt12(50);
+        setFee1224(25);
+        setFee2448(0);
+        setFee4872(0);
+        setFeeGt72(0);
+        setMinNotice(24);
+    };
+
+    const handleDelete = async (tier: CancellationTier) => {
+        if (!window.confirm(`Delete cancellation tier "${tier.name}"?`)) return;
+        setDeletingId(tier.id);
+        try {
+            const res = await fetch(`/api/cancellation-tiers?id=${encodeURIComponent(tier.id)}`, {
+                method: "DELETE",
+            });
+            const result = await res.json();
+            if (!res.ok) {
+                throw new Error(result.error || "Failed to delete cancellation tier");
+            }
+            toast({
+                title: "Tier Deleted",
+                description: `Removed ${tier.name}`,
+                variant: "success",
+            });
+            mutate();
+        } catch (err: any) {
+            toast({
+                title: "Delete Failed",
+                description: err.message,
+                variant: "destructive",
+            });
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
     const handleSave = async () => {
-        if (!editingTier) return;
+        if (!editingTier && !isCreating) return;
+        if (!formName.trim()) {
+            toast({
+                title: "Name Required",
+                description: "Please enter a tier name.",
+                variant: "destructive",
+            });
+            return;
+        }
         setSaving(true);
         try {
             const res = await fetch("/api/cancellation-tiers", {
-                method: "PUT",
+                method: isCreating ? "POST" : "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    id: editingTier.id,
-                    tier_level: editingTier.level ?? editingTier.tier_level,
-                    name: formName,
+                    ...(editingTier ? {
+                        id: editingTier.id,
+                        tier_level: editingTier.level ?? editingTier.tier_level,
+                    } : {}),
+                    name: formName.trim(),
                     fee_pct_lt_12h: feeLt12,
                     fee_pct_12_24h: fee1224,
                     fee_pct_24_48h: fee2448,
@@ -80,20 +133,21 @@ export function CancellationTiersManager() {
 
             const result = await res.json();
             if (!res.ok) {
-                throw new Error(result.error || "Failed to update cancellation tier");
+                throw new Error(result.error || `Failed to ${isCreating ? "create" : "update"} cancellation tier`);
             }
 
             toast({
-                title: "Tier Updated ✓",
-                description: `Successfully updated ${formName}`,
+                title: isCreating ? "Tier Created ✓" : "Tier Updated ✓",
+                description: `Successfully ${isCreating ? "created" : "updated"} ${formName.trim()}`,
                 variant: "success",
             });
 
             setEditingTier(null);
+            setIsCreating(false);
             mutate();
         } catch (err: any) {
             toast({
-                title: "Update Failed",
+                title: isCreating ? "Create Failed" : "Update Failed",
                 description: err.message,
                 variant: "destructive",
             });
@@ -121,16 +175,26 @@ export function CancellationTiersManager() {
                             </div>
                         </div>
                     </div>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => mutate()}
-                        disabled={isLoading}
-                        className="gap-1.5 h-8 text-xs font-semibold"
-                    >
-                        <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-                        Refresh
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            size="sm"
+                            onClick={handleOpenCreate}
+                            className="gap-1.5 h-8 text-xs font-semibold"
+                        >
+                            <Plus className="h-3.5 w-3.5" />
+                            Add Tier
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => mutate()}
+                            disabled={isLoading}
+                            className="gap-1.5 h-8 text-xs font-semibold"
+                        >
+                            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+                            Refresh
+                        </Button>
+                    </div>
                 </CardHeader>
 
                 <CardContent className="pt-6">
@@ -199,15 +263,27 @@ export function CancellationTiersManager() {
                                                     </span>
                                                 </td>
                                                 <td className="py-3.5 px-4 text-right">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => handleOpenEdit(t)}
-                                                        className="h-8 gap-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
-                                                    >
-                                                        <Edit2 className="h-3.5 w-3.5" />
-                                                        Edit Tier
-                                                    </Button>
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => handleOpenEdit(t)}
+                                                            className="h-8 gap-1.5 text-xs font-semibold hover:border-primary hover:text-primary"
+                                                        >
+                                                            <Edit2 className="h-3.5 w-3.5" />
+                                                            Edit
+                                                        </Button>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => handleDelete(t)}
+                                                            disabled={deletingId === t.id}
+                                                            className="h-8 gap-1 text-xs font-semibold text-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                                                        >
+                                                            {deletingId === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                                            Delete
+                                                        </Button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -219,13 +295,13 @@ export function CancellationTiersManager() {
                 </CardContent>
             </Card>
 
-            {/* Edit Tier Modal */}
-            <Dialog open={Boolean(editingTier)} onOpenChange={(open) => !open && setEditingTier(null)}>
+            {/* Create / Edit Tier Modal */}
+            <Dialog open={Boolean(editingTier) || isCreating} onOpenChange={(open) => { if (!open) { setEditingTier(null); setIsCreating(false); } }}>
                 <DialogContent className="max-w-lg bg-white">
                     <DialogHeader>
                         <DialogTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
-                            <Edit2 className="h-4 w-4 text-primary" />
-                            Edit Level {editingTier?.level ?? editingTier?.tier_level} Cancellation Tier
+                            {isCreating ? <Plus className="h-4 w-4 text-primary" /> : <Edit2 className="h-4 w-4 text-primary" />}
+                            {isCreating ? "Add Cancellation Tier" : `Edit Level ${editingTier?.level ?? editingTier?.tier_level} Cancellation Tier`}
                         </DialogTitle>
                         <DialogDescription className="text-xs text-text-secondary">
                             Modify penalty percentages assessed to the borrower when cancelling within each time window.
@@ -325,7 +401,7 @@ export function CancellationTiersManager() {
                     <DialogFooter className="gap-2">
                         <Button
                             variant="outline"
-                            onClick={() => setEditingTier(null)}
+                            onClick={() => { setEditingTier(null); setIsCreating(false); }}
                             disabled={saving}
                             className="h-9 text-xs"
                         >
@@ -337,7 +413,7 @@ export function CancellationTiersManager() {
                             className="h-9 text-xs font-semibold gap-1.5"
                         >
                             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                            Save Tier Changes
+                            {isCreating ? "Create Tier" : "Save Tier Changes"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

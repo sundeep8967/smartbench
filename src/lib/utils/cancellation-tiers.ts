@@ -24,7 +24,8 @@ export function formatCancellationTier(t: any) {
         6: "Level 6: Very Strict (75% <12h, 50% 12–48h) (Min Notice: 72h)",
     };
 
-    const displayName = customNames[tierNum] || t.name;
+    const isDefaultSeedName = !t.name || t.name === `Level ${tierNum}`;
+    const displayName = isDefaultSeedName ? (customNames[tierNum] || t.name) : t.name;
 
     return {
         ...t,
