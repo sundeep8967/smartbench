@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
+import { YesNoSwitch } from "@/components/ui/switch";
 import { createClient } from "@/lib/supabase/client";
 import { Calendar, Clock, FileText, Shield, MessageSquare, Search, Users, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -298,26 +299,21 @@ export function NotificationPreferencesForm({ initialData }: { initialData?: any
 
         if (channel === 'sms') {
             return (
-                <div title="Upcoming Feature: SMS is currently in preview" className="relative inline-flex h-5 w-9 items-center rounded-full bg-gray-200 cursor-not-allowed opacity-60">
-                    <span className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow translate-x-0.5" />
-                </div>
+                <YesNoSwitch
+                    checked={false}
+                    disabled
+                    title="Upcoming Feature: SMS is currently in preview"
+                />
             );
         }
 
         const enabled = itemPref[channel] !== false;
         return (
-            <button
-                type="button"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    togglePref(itemId, channel);
-                }}
-                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${enabled ? "bg-primary" : "bg-gray-300"}`}
-                role="switch"
-                aria-checked={enabled}
-            >
-                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-4.5" : "translate-x-0.5"}`} />
-            </button>
+            <YesNoSwitch
+                checked={enabled}
+                onClick={(e) => e.stopPropagation()}
+                onCheckedChange={() => togglePref(itemId, channel)}
+            />
         );
     };
 

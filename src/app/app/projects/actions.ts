@@ -57,33 +57,45 @@ export async function createProjectAction(formData: any) {
     return data;
 }
 
-export async function deleteProjectAction(projectId: string) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+export async function deleteProjectAction(projectId: string): Promise<{ success?: boolean; error?: string }> {
+    try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) throw new Error("Unauthorized");
+        if (!user) return { error: "Unauthorized" };
 
-    // Verify company relation
-    const member = await getTenantContext(supabase, user.id);
+        // Verify company relation
+        const member = await getTenantContext(supabase, user.id);
 
-    if (!member) throw new Error("Forbidden");
+        if (!member) return { error: "Forbidden" };
 
-    // Check Role
-    const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('superadmin')) {
-        throw new Error("Only admins can delete projects");
+        // Check Role
+        const roles = (member.roles as string[]).map(r => r.toLowerCase());
+        if (!roles.includes('admin') && !roles.includes('superadmin')) {
+            return { error: "Only admins can delete projects" };
+        }
+
+        const { error } = await supabase
+            .from('projects')
+            .delete()
+            .eq('id', projectId)
+            .eq('company_id', member.company_id);
+
+        if (error) {
+            if (error.code === '23503') {
+                if (error.message?.includes('cart_items')) {
+                    return { error: "Cannot delete this project because it is currently selected in your Cart. Please remove the item from your Cart first." };
+                }
+                return { error: "Cannot delete this project because it has existing bookings, work orders, or time entries." };
+            }
+            return { error: error.message };
+        }
+
+        revalidatePath("/app/projects");
+        return { success: true };
+    } catch (err: any) {
+        return { error: err?.message || "Failed to delete project" };
     }
-
-    const { error } = await supabase
-        .from('projects')
-        .delete()
-        .eq('id', projectId)
-        .eq('company_id', member.company_id);
-
-    if (error) throw new Error(error.message);
-
-    revalidatePath("/app/projects");
-    return { success: true };
 }
 
 export async function updateProjectAction(projectId: string, formData: any) {
@@ -140,32 +152,44 @@ export async function updateProjectAction(projectId: string, formData: any) {
     return data;
 }
 
-export async function bulkDeleteProjectsAction(projectIds: string[]) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+export async function bulkDeleteProjectsAction(projectIds: string[]): Promise<{ success?: boolean; error?: string }> {
+    try {
+        const supabase = await createClient();
+        const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) throw new Error("Unauthorized");
+        if (!user) return { error: "Unauthorized" };
 
-    const member = await getTenantContext(supabase, user.id);
+        const member = await getTenantContext(supabase, user.id);
 
-    if (!member) throw new Error("Forbidden");
+        if (!member) return { error: "Forbidden" };
 
-    // Check Role
-    const roles = (member.roles as string[]).map(r => r.toLowerCase());
-    if (!roles.includes('admin') && !roles.includes('superadmin')) {
-        throw new Error("Only admins can delete projects");
+        // Check Role
+        const roles = (member.roles as string[]).map(r => r.toLowerCase());
+        if (!roles.includes('admin') && !roles.includes('superadmin')) {
+            return { error: "Only admins can delete projects" };
+        }
+
+        const { error } = await supabase
+            .from('projects')
+            .delete()
+            .in('id', projectIds)
+            .eq('company_id', member.company_id);
+
+        if (error) {
+            if (error.code === '23503') {
+                if (error.message?.includes('cart_items')) {
+                    return { error: "One or more selected projects are currently in your Cart. Please remove them from your Cart first." };
+                }
+                return { error: "One or more selected projects have existing bookings, work orders, or time entries and cannot be deleted." };
+            }
+            return { error: error.message };
+        }
+
+        revalidatePath("/app/projects");
+        return { success: true };
+    } catch (err: any) {
+        return { error: err?.message || "Failed to delete projects" };
     }
-
-    const { error } = await supabase
-        .from('projects')
-        .delete()
-        .in('id', projectIds)
-        .eq('company_id', member.company_id);
-
-    if (error) throw new Error(error.message);
-
-    revalidatePath("/app/projects");
-    return { success: true };
 }
 
 export async function bulkImportProjectsAction(projectsData: any[]) {

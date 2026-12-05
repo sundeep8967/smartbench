@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
+import { YesNoSwitch } from "@/components/ui/switch";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Save, Zap, Clock, CalendarDays, UserCheck, ShieldCheck, FileText, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -65,16 +66,8 @@ interface MarketplaceSettingsTabProps {
     onSaved?: () => void;
 }
 
-function Toggle({ value, onChange, activeColor = "bg-primary" }: { value: boolean; onChange: (v: boolean) => void; activeColor?: string }) {
-    return (
-        <button
-            type="button"
-            onClick={() => onChange(!value)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${value ? activeColor : "bg-gray-300"}`}
-        >
-            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${value ? "translate-x-6" : "translate-x-1"}`} />
-        </button>
-    );
+function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void; activeColor?: string }) {
+    return <YesNoSwitch checked={value} onCheckedChange={onChange} />;
 }
 
 const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {

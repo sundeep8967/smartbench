@@ -188,7 +188,11 @@ export function ProjectsList({ projects }: { projects: Project[] }) {
     const handleBulkDelete = async () => {
         setIsDeleting(true);
         try {
-            await bulkDeleteProjectsAction(Array.from(selectedProjects));
+            const res = await bulkDeleteProjectsAction(Array.from(selectedProjects));
+            if (res?.error) {
+                alert(res.error);
+                return;
+            }
             setSelectedProjects(new Set());
             setSelectionMode(false);
         } catch (error) {

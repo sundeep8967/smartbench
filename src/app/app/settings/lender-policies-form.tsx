@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/components/ui/use-toast";
+import { YesNoSwitch } from "@/components/ui/switch";
 import { Info, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/lib/contexts/AuthContext";
@@ -535,20 +536,10 @@ export function LenderPoliciesForm({ company, initialData, companyId, onSaved }:
                                 )}
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
-                                <span className={`text-xs font-semibold ${formData.allow_fallback_borrower_extra_time ? 'text-emerald-700' : 'text-gray-500'}`}>
-                                    {formData.allow_fallback_borrower_extra_time ? 'Yes' : 'No'}
-                                </span>
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={formData.allow_fallback_borrower_extra_time}
-                                    onClick={() => handleChange('allow_fallback_borrower_extra_time', !formData.allow_fallback_borrower_extra_time)}
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer ${formData.allow_fallback_borrower_extra_time ? 'bg-emerald-500' : 'bg-gray-300'
-                                        }`}
-                                >
-                                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${formData.allow_fallback_borrower_extra_time ? 'translate-x-6' : 'translate-x-1'
-                                        }`} />
-                                </button>
+                                <YesNoSwitch
+                                    checked={Boolean(formData.allow_fallback_borrower_extra_time)}
+                                    onCheckedChange={(v) => handleChange('allow_fallback_borrower_extra_time', v)}
+                                />
                             </div>
                         </div>
 

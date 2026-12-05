@@ -48,7 +48,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
     const [loading, setLoading] = useState(false);
 
     const [isPinMoved, setIsPinMoved] = useState(false);
-    const [isPinConfirmed, setIsPinConfirmed] = useState(false);
+    const [isPinConfirmed, setIsPinConfirmed] = useState(Boolean(project.lat != null && project.lng != null));
 
     // Initial working hours: start from project.daily_start_time, default span 11 hours
     const initialStart = timeStringToNumber(project.daily_start_time || "06:00");
@@ -156,13 +156,13 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                 cloneElement(trigger as React.ReactElement<any>, {
                     onSelect: (e: any) => {
                         e.preventDefault();
-                        setOpen(true);
+                        handleOpenChange(true);
                         if ((trigger as React.ReactElement<any>).props.onSelect) {
                             (trigger as React.ReactElement<any>).props.onSelect(e);
                         }
                     },
                     onClick: (e: any) => {
-                        setOpen(true);
+                        handleOpenChange(true);
                         if ((trigger as React.ReactElement<any>).props.onClick) {
                             (trigger as React.ReactElement<any>).props.onClick(e);
                         }
