@@ -54,7 +54,7 @@ export function CheckoutStep1Company({ cartItems, onNext }: CheckoutStep1Company
     const companies = Array.from(companiesMap.values());
 
     const formatTrialText = (policy: string) => {
-        if (!policy || policy === "None" || policy === "none") return "2 Hours";
+        if (!policy || policy === "None" || policy === "none") return "None";
         return policy.replace(/_/g, " ");
     };
 

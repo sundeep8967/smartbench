@@ -2022,7 +2022,7 @@ export function WorkerProfileModal({
                                 <p className="text-xs text-gray-500">Overall Rating across {worker.review_count} shifts</p>
                             </div>
                             <div className="text-right">
-                                <p className="text-sm font-bold text-emerald-700">{worker.on_time_pct != null ? `${Math.round(worker.on_time_pct)}%` : "100%"}</p>
+                                <p className="text-sm font-bold text-emerald-700">{worker.on_time_pct != null ? `${Math.round(worker.on_time_pct)}%` : "—"}</p>
                                 <p className="text-xs text-gray-500">On-Time Arrival Rate</p>
                             </div>
                         </div>

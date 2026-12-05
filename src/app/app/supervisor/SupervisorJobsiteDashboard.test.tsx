@@ -345,6 +345,8 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
             workerName: 'Paul Hello',
             projectName: 'House Remodel',
             projectId: 'proj-1',
+            projectLat: 44.700213,
+            projectLng: -93.208748,
             lenderCompanyName: 'Hello Construction',
             shiftStartTime: '09:21:00',
             shiftEndTime: '13:21:00',
@@ -378,6 +380,40 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
         expect(screen.getAllByRole('link', { name: /Open in Maps/i })).toHaveLength(2);
     });
 
+    it('shows Outside Geofence warning when GPS is > 500m away from project coordinates', () => {
+        const mockOffsiteWorker: any = {
+            bookingId: 'b-offsite',
+            workerId: 'w-offsite',
+            workerName: 'Heather W.',
+            projectName: 'Hiller Basement',
+            projectId: 'proj-hiller',
+            projectLat: 44.6982364211546,
+            projectLng: -93.2077902392868,
+            lenderCompanyName: 'Hello Construction',
+            shiftStartTime: '11:26:00',
+            shiftEndTime: '15:26:00',
+            status: 'Pending_Verification',
+            clockInTime: '2026-12-04T17:26:00Z',
+            clockOutTime: '2026-12-04T21:28:00Z',
+            gpsClockIn: { lat: 44.6726, lng: -93.2567 },
+        };
+
+        render(
+            <SupervisorJobsiteDashboard
+                workers={[mockOffsiteWorker]}
+                projects={[{ id: 'proj-hiller', name: 'Hiller Basement' }]}
+                supervisorOnSite={true}
+                companyName="Peter Construction"
+                hasPersonalBooking={false}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /Approve Timesheet/i }));
+
+        expect(screen.getByText(/Outside Geofence \(4\.8 km away\)/)).toBeInTheDocument();
+        expect(screen.queryByText('Verified On-Site')).toBeNull();
+    });
+
     it('sends PATCH /api/timesheets when approving a timesheet from the Supervisor modal', async () => {
         const mockCompletedWorker: any = {
             bookingId: 'b-approve',
@@ -385,6 +421,8 @@ describe('SupervisorJobsiteDashboard Verbiage & Project Dropdown', () => {
             workerName: 'Paul Hello',
             projectName: 'House Remodel',
             projectId: 'proj-1',
+            projectLat: 44.700213,
+            projectLng: -93.208748,
             lenderCompanyName: 'Hello Construction',
             timeEntryId: 'te-approve-1',
             status: 'Pending_Verification',
