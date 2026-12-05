@@ -429,8 +429,8 @@ export function WorkerProfileModal({
         const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const rawArrivalMinutes = arrH24 * 60 + arrM;
-        // Ceil to next 30-minute interval with a 10-minute checkout buffer so the selected slot won't expire mid-checkout
-        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 10) / 30) * 30);
+        // Ceil to next 15-minute interval with a 7-minute checkout buffer so the selected slot won't expire mid-checkout
+        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 7) / 15) * 15);
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         // Formatted 12-hour arrival display for raw unrounded time (e.g. "07:31 PM")
@@ -2503,8 +2503,8 @@ export function WorkerProfileModal({
                                         </SelectTrigger>
                                         <SelectContent className="z-[1000] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
                                             {(() => {
-                                                return Array.from({ length: 48 }, (_, i) => {
-                                                    const totalMinutes = i * 30;
+                                                return Array.from({ length: 96 }, (_, i) => {
+                                                    const totalMinutes = i * 15;
                                                     const h24 = Math.floor(totalMinutes / 60);
                                                     const m = totalMinutes % 60;
                                                     const ampm = h24 >= 12 ? "PM" : "AM";
@@ -2950,8 +2950,8 @@ export function WorkerProfileModal({
                                                                     </SelectTrigger>
                                                                     <SelectContent className="z-[1100] max-h-60 overflow-y-auto bg-white border border-gray-200 shadow-lg rounded-lg">
                                                                         {(() => {
-                                                                            return Array.from({ length: 48 }, (_, i) => {
-                                                                                const totalMinutes = i * 30;
+                                                                            return Array.from({ length: 96 }, (_, i) => {
+                                                                                const totalMinutes = i * 15;
                                                                                 const h24 = Math.floor(totalMinutes / 60);
                                                                                 const m = totalMinutes % 60;
                                                                                 const ampm = h24 >= 12 ? "PM" : "AM";

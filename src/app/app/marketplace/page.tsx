@@ -1578,8 +1578,8 @@ export default function MarketplacePage() {
                                                 </SelectTrigger>
                                                 <SelectContent className="max-h-60 overflow-y-auto">
                                                     <SelectItem value="Any">Any Start Time</SelectItem>
-                                                    {Array.from({ length: 48 }, (_, i) => {
-                                                        const totalMinutes = i * 30;
+                                                    {Array.from({ length: 96 }, (_, i) => {
+                                                        const totalMinutes = i * 15;
                                                         const h24 = Math.floor(totalMinutes / 60);
                                                         const m = totalMinutes % 60;
                                                         const ampm = h24 >= 12 ? "PM" : "AM";
