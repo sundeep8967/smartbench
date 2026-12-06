@@ -555,7 +555,7 @@ export function EditScheduleModal({
         const earliestDate = [...selectedDates].sort()[0];
 
         // 1) Today's shift is always Same-Day / Short-Notice
-        if (earliestDate === todayStr) return true;
+        if (selectedDates.some(d => isDateToday(d))) return true;
 
         // 2) Tomorrow's shift is Short-Notice ONLY IF current local time is after Business Hours end
         if (earliestDate === tomorrowStr) {

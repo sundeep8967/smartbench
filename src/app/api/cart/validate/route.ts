@@ -320,6 +320,7 @@ export async function GET(request: NextRequest) {
                 worker_id: item.worker_id,
                 worker_name: workerName,
                 reason: `The selected shift on ${formattedPastDate} is in the past.`,
+                code: "PAST_DATE",
             });
             errors.push(`${workerName}: Selected date ${formattedPastDate} has already passed. Please update your booking dates.`);
             continue;
