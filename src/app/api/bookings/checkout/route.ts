@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
         const employeeIds = cartItems.map(item => item.worker_id);
         const { data: workerAvailability, error: availError } = await (adminSupabase as any)
             .from('worker_availability')
-            .select('worker_id, company_id, available_dates, is_active')
+            .select('worker_id, company_id, available_dates, is_active, minimum_shift_length_hours')
             .in('worker_id', employeeIds)
             .eq('is_active', true);
 
@@ -153,10 +153,14 @@ export async function POST(request: NextRequest) {
 
         const workerCompanyMap = new Map();
         const workerAvailDatesMap = new Map<string, string[]>();
+        const workerMinShiftMap = new Map<string, number>();
         (workerAvailability || []).forEach((w: any) => {
             workerCompanyMap.set(w.worker_id, w.company_id);
             if (Array.isArray(w.available_dates)) {
                 workerAvailDatesMap.set(w.worker_id, w.available_dates);
+            }
+            if (w.minimum_shift_length_hours != null) {
+                workerMinShiftMap.set(w.worker_id, Number(w.minimum_shift_length_hours));
             }
         });
 
@@ -228,7 +232,7 @@ export async function POST(request: NextRequest) {
         // Fetch worker profiles for same_day_notice_hours (commute buffer) & travel radius validation — Spec §2.B / §3.2
         const { data: workerProfilesRaw } = await adminSupabase
             .from('worker_profiles')
-            .select('user_id, same_day_notice_hours, same_day_opt_in, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles')
+            .select('user_id, same_day_notice_hours, same_day_opt_in, earliest_start_time, latest_end_time, lat, lng, home_zip_code, travel_radius_miles, max_travel_distance_miles')
             .in('user_id', employeeIds);
         const workerProfileMap = new Map<string, any>();
         (workerProfilesRaw || []).forEach((wp: any) => workerProfileMap.set(wp.user_id, wp));
@@ -488,12 +492,61 @@ export async function POST(request: NextRequest) {
                         }
                     }
 
+                    const calcBillableHours = (elapsedMins: number) => {
+                        const unpaid = elapsedMins > 5 * 60 ? (elapsedMins >= 9 * 60 ? 60 : 30) : 0;
+                        return Math.round((Math.max(0, elapsedMins - unpaid) / 60) * 100) / 100;
+                    };
+                    const origEndMins = origStartMins + durationMins;
+                    const origBillableHours = calcBillableHours(durationMins);
+
                     // Suggest next valid 15-min increment with 7-min checkout buffer
                     const suggestedStartMins = Math.ceil((earliestArrivalMinutes + 7) / 15) * 15;
                     if (suggestedStartMins >= 24 * 60) {
                         return null;
                     }
-                    const suggestedEndMins = (suggestedStartMins + durationMins) % (24 * 60);
+
+                    let suggestedEndMins = suggestedStartMins + durationMins;
+                    let suggestedBillableHours = origBillableHours;
+                    let isShortened = false;
+
+                    // Check worker availability window (cap shift end if worker's latest_end_time comes sooner)
+                    const parseTimeMins = (t?: string | null) => {
+                        if (!t) return null;
+                        const [hh, mm] = String(t).split(":").map(Number);
+                        return isNaN(hh) ? null : hh * 60 + (mm || 0);
+                    };
+                    const wEarliest = parseTimeMins(workerProfile?.earliest_start_time);
+                    const wLatest = parseTimeMins(workerProfile?.latest_end_time);
+                    const isWorker24h =
+                        wEarliest === null ||
+                        wLatest === null ||
+                        (wEarliest === 0 && (wLatest === 0 || wLatest >= 23 * 60 + 59));
+
+                    if (!isWorker24h && wEarliest !== null && wLatest !== null) {
+                        const isOvernightWindow = wLatest <= wEarliest;
+                        let maxEndMins = wLatest;
+                        if (isOvernightWindow) {
+                            maxEndMins = suggestedStartMins >= wEarliest ? wLatest + 24 * 60 : wLatest;
+                        }
+                        if (suggestedStartMins >= maxEndMins) {
+                            return null;
+                        }
+                        if (suggestedEndMins > maxEndMins) {
+                            const cappedElapsed = maxEndMins - suggestedStartMins;
+                            const cappedHours = calcBillableHours(cappedElapsed);
+                            const minAllowedHours = Number(
+                                workerMinShiftMap.get(item.worker_id) ??
+                                lenderSettings?.minimum_shift_length_hours ??
+                                4
+                            );
+                            if (cappedHours < minAllowedHours) {
+                                return null;
+                            }
+                            suggestedEndMins = maxEndMins;
+                            suggestedBillableHours = cappedHours;
+                            isShortened = cappedHours < origBillableHours;
+                        }
+                    }
 
                     return {
                         cart_item_id: item.id,
@@ -505,10 +558,14 @@ export async function POST(request: NextRequest) {
                         is_override: isOverride,
                         override_date: isOverride ? todayStrInLenderTz : null,
                         current_start_time_12h: format12h(origStartMins),
+                        current_end_time_12h: format12h(origEndMins),
+                        original_hours: origBillableHours,
                         suggested_start_time_24h: format24h(suggestedStartMins),
                         suggested_end_time_24h: format24h(suggestedEndMins),
                         suggested_start_time_12h: format12h(suggestedStartMins),
                         suggested_end_time_12h: format12h(suggestedEndMins),
+                        suggested_hours: suggestedBillableHours,
+                        is_shortened: isShortened,
                         error_message: errorMessage,
                     };
                 };

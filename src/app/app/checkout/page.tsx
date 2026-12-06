@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CheckoutProgressBar } from "@/components/checkout/checkout-progress-bar";
 import { CheckoutOrderSummary } from "@/components/checkout/checkout-order-summary";
@@ -59,6 +60,7 @@ function CheckoutContent() {
     const [paymentMethodId, setPaymentMethodId] = useState<string | null>(null);
     const [bookingResults, setBookingResults] = useState<any[]>([]);
     const [expiredStartSuggestions, setExpiredStartSuggestions] = useState<any[]>([]);
+    const [selectedSuggestionIds, setSelectedSuggestionIds] = useState<Record<string, boolean>>({});
     const [acceptingNewTime, setAcceptingNewTime] = useState(false);
     const [agreementResetKey, setAgreementResetKey] = useState(0);
     const [modifiedAgreementAlert, setModifiedAgreementAlert] = useState(false);
@@ -255,6 +257,9 @@ function CheckoutContent() {
                     const list = Array.isArray(data.startTimeSuggestions) && data.startTimeSuggestions.length > 0
                         ? data.startTimeSuggestions
                         : [data.startTimeSuggestion];
+                    const initSelected: Record<string, boolean> = {};
+                    list.forEach((s: any) => { initSelected[s.cart_item_id] = true; });
+                    setSelectedSuggestionIds(initSelected);
                     setExpiredStartSuggestions(list);
                     return;
                 }
@@ -279,42 +284,61 @@ function CheckoutContent() {
         }
     };
 
+    const applySuggestionPatch = async (suggestion: any) => {
+        const targetItem = cartItems.find((i: any) => i.id === suggestion.cart_item_id);
+        const patchPayload: Record<string, any> = {};
+        if (suggestion.is_override && suggestion.override_date) {
+            const existingSchedules =
+                targetItem?.shift_schedules && typeof targetItem.shift_schedules === "object"
+                    ? { ...targetItem.shift_schedules }
+                    : {};
+            const prevDay = existingSchedules[suggestion.override_date] || {};
+            existingSchedules[suggestion.override_date] = {
+                ...prevDay,
+                start_time: suggestion.suggested_start_time_24h,
+                end_time: suggestion.suggested_end_time_24h,
+                ...(suggestion.suggested_hours != null ? { hours: suggestion.suggested_hours } : {}),
+            };
+            patchPayload.shift_schedules = existingSchedules;
+        } else {
+            patchPayload.shift_start_time = suggestion.suggested_start_time_24h;
+            patchPayload.shift_end_time = suggestion.suggested_end_time_24h;
+            if (suggestion.suggested_hours != null) {
+                patchPayload.shift_hours = suggestion.suggested_hours;
+            }
+        }
+
+        const patchRes = await fetch(`/api/cart/${suggestion.cart_item_id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(patchPayload),
+        });
+        const patchData = await patchRes.json().catch(() => ({}));
+        if (!patchRes.ok) {
+            throw new Error(patchData.error || "Failed to update start time");
+        }
+    };
+
     const handleAcceptNewTime = async () => {
         if (expiredStartSuggestions.length === 0) return;
         setAcceptingNewTime(true);
-        let anyUpdated = false;
+        let anyChanged = false;
         try {
             await Promise.all(
                 expiredStartSuggestions.map(async (suggestion) => {
-                    const targetItem = cartItems.find((i: any) => i.id === suggestion.cart_item_id);
-                    const patchPayload: Record<string, any> = {};
-                    if (suggestion.is_override && suggestion.override_date) {
-                        const existingSchedules =
-                            targetItem?.shift_schedules && typeof targetItem.shift_schedules === "object"
-                                ? { ...targetItem.shift_schedules }
-                                : {};
-                        const prevDay = existingSchedules[suggestion.override_date] || {};
-                        existingSchedules[suggestion.override_date] = {
-                            ...prevDay,
-                            start_time: suggestion.suggested_start_time_24h,
-                            end_time: suggestion.suggested_end_time_24h,
-                        };
-                        patchPayload.shift_schedules = existingSchedules;
+                    const keepWorker = selectedSuggestionIds[suggestion.cart_item_id] !== false;
+                    if (keepWorker) {
+                        await applySuggestionPatch(suggestion);
                     } else {
-                        patchPayload.shift_start_time = suggestion.suggested_start_time_24h;
-                        patchPayload.shift_end_time = suggestion.suggested_end_time_24h;
+                        const delRes = await fetch(`/api/cart/${suggestion.cart_item_id}`, {
+                            method: "DELETE",
+                        });
+                        if (!delRes.ok) {
+                            const delData = await delRes.json().catch(() => ({}));
+                            throw new Error(delData.error || "Failed to remove worker from cart");
+                        }
                     }
-
-                    const patchRes = await fetch(`/api/cart/${suggestion.cart_item_id}`, {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(patchPayload),
-                    });
-                    const patchData = await patchRes.json().catch(() => ({}));
-                    if (!patchRes.ok) {
-                        throw new Error(patchData.error || "Failed to update start time");
-                    }
-                    anyUpdated = true;
+                    anyChanged = true;
                 })
             );
 
@@ -323,18 +347,46 @@ function CheckoutContent() {
             setModifiedAgreementAlert(true);
         } catch (err: any) {
             toast({
-                title: "Unable to Update Time",
+                title: "Unable to Update Shift",
                 description: err?.message || "Please return to your cart and adjust the shift time.",
                 variant: "destructive",
             });
         } finally {
-            if (anyUpdated) {
+            if (anyChanged) {
                 const cartRes = await fetch("/api/cart").catch(() => null);
                 if (cartRes?.ok) {
                     const updatedItems = await cartRes.json().catch(() => null);
-                    if (Array.isArray(updatedItems)) setCartItems(updatedItems);
+                    if (Array.isArray(updatedItems)) {
+                        setCartItems(updatedItems);
+                        if (updatedItems.length === 0) {
+                            router.push("/app/cart");
+                        }
+                    }
                 }
             }
+            setAcceptingNewTime(false);
+        }
+    };
+
+    const handleBackToCartWithUpdates = async () => {
+        if (expiredStartSuggestions.length === 0) {
+            router.push("/app/cart");
+            return;
+        }
+        setAcceptingNewTime(true);
+        try {
+            await Promise.all(expiredStartSuggestions.map((s) => applySuggestionPatch(s)));
+            setExpiredStartSuggestions([]);
+            router.push("/app/cart?shiftsUpdated=1");
+        } catch (err: any) {
+            toast({
+                title: "Unable to Update Shifts",
+                description: err?.message || "Returning to cart for manual review.",
+                variant: "destructive",
+            });
+            setExpiredStartSuggestions([]);
+            router.push("/app/cart");
+        } finally {
             setAcceptingNewTime(false);
         }
     };
@@ -475,19 +527,19 @@ function CheckoutContent() {
                 }}
             />
 
-            {/* Start Time Is No Longer Available Modal */}
+            {/* Shift Is No Longer Available As Requested Modal */}
             <Dialog open={expiredStartSuggestions.length > 0} onOpenChange={(open) => { if (!open && !acceptingNewTime) setExpiredStartSuggestions([]); }}>
                 <DialogContent className="sm:max-w-lg bg-white rounded-2xl p-6">
                     <DialogHeader className="text-left space-y-2.5">
                         <DialogTitle className="text-lg font-bold text-gray-900">
-                            Start Time Is No Longer Available
+                            Shift Is No Longer Available As Requested
                         </DialogTitle>
                         <DialogDescription className="text-sm text-gray-600 leading-relaxed space-y-3">
                             <span className="block">
-                                Due to the amount of time that has passed since a worker was added to your cart, the Start Time you initially selected is no longer available.
+                                Due to the amount of time that has passed since a worker was added to your cart, a shift is no longer available as you requested it.
                             </span>
                             <span className="block">
-                                Would you like to change the Start Time and End Time as shown below.
+                                Will you accept the following changes?
                             </span>
                         </DialogDescription>
                     </DialogHeader>
@@ -495,6 +547,8 @@ function CheckoutContent() {
                     <div className="space-y-3 max-h-[320px] overflow-y-auto py-1">
                         {expiredStartSuggestions.map((suggestion) => {
                             const matchedItem = cartItems.find((i: any) => i.id === suggestion.cart_item_id);
+                            const isMultiDay = Array.isArray(matchedItem?.selected_dates) && matchedItem.selected_dates.length > 1;
+                            const isChecked = selectedSuggestionIds[suggestion.cart_item_id] !== false;
                             const workerName = suggestion.worker_name || matchedItem?.employee_user?.full_name || "Worker";
                             const avatarUrl = suggestion.worker_avatar_url || matchedItem?.employee_user?.avatar_url || "";
                             const projectName =
@@ -525,31 +579,63 @@ function CheckoutContent() {
                             return (
                                 <div
                                     key={suggestion.cart_item_id}
-                                    className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs space-y-3.5"
+                                    className={`rounded-xl border p-4 shadow-2xs space-y-3.5 transition-colors ${
+                                        isChecked
+                                            ? "border-gray-200 bg-white"
+                                            : "border-red-200 bg-red-50/30 opacity-80"
+                                    }`}
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <Avatar className="h-11 w-11 border border-gray-200">
-                                            <AvatarImage src={avatarUrl} alt={workerName} />
-                                            <AvatarFallback className="bg-gray-100 text-gray-700 text-xs font-bold">
-                                                {initials}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-bold text-gray-900 truncate">
-                                                {workerName}
-                                            </p>
-                                            <p className="text-xs text-gray-500 truncate">
-                                                {projectName} &middot; {lenderName}
-                                            </p>
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <Avatar className="h-11 w-11 border border-gray-200 shrink-0">
+                                                <AvatarImage src={avatarUrl} alt={workerName} />
+                                                <AvatarFallback className="bg-gray-100 text-gray-700 text-xs font-bold">
+                                                    {initials}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-gray-900 truncate">
+                                                    {workerName}
+                                                </p>
+                                                <p className="text-xs text-gray-500 truncate">
+                                                    {projectName} &middot; {lenderName}
+                                                </p>
+                                            </div>
                                         </div>
+                                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 cursor-pointer select-none shrink-0 pt-0.5">
+                                            <Checkbox
+                                                checked={isChecked}
+                                                disabled={acceptingNewTime}
+                                                onCheckedChange={(checked) =>
+                                                    setSelectedSuggestionIds((prev) => ({
+                                                        ...prev,
+                                                        [suggestion.cart_item_id]: Boolean(checked),
+                                                    }))
+                                                }
+                                            />
+                                            <span>{isChecked ? "Keep" : "Remove"}</span>
+                                        </label>
                                     </div>
+
+                                    {isMultiDay && (
+                                        <p className="text-[11px] font-medium text-blue-800 bg-blue-50 border border-blue-200 rounded-md px-2 py-1">
+                                            Today&apos;s shift only &mdash; future booked dates remain unchanged.
+                                        </p>
+                                    )}
 
                                     <div className="grid grid-cols-2 gap-y-1.5 text-xs pt-1">
                                         <span className="text-gray-500">Date:</span>
                                         <span className="font-semibold text-gray-900">{formattedDate}</span>
-                                        <span className="text-gray-500">New Shift Hours:</span>
+                                        <span className="text-gray-500">Original Shift:</span>
+                                        <span className="font-semibold text-gray-900">
+                                            {suggestion.current_start_time_12h}
+                                            {suggestion.current_end_time_12h ? ` – ${suggestion.current_end_time_12h}` : ""}
+                                            {suggestion.original_hours != null ? ` (${suggestion.original_hours} hrs)` : ""}
+                                        </span>
+                                        <span className="text-gray-500">New Shift:</span>
                                         <span className="font-semibold text-gray-900">
                                             {suggestion.suggested_start_time_12h} &ndash; {suggestion.suggested_end_time_12h}
+                                            {suggestion.suggested_hours != null ? ` (${suggestion.suggested_hours} hrs)` : ""}
                                         </span>
                                     </div>
                                 </div>
@@ -562,16 +648,16 @@ function CheckoutContent() {
                             type="button"
                             variant="outline"
                             disabled={acceptingNewTime}
-                            onClick={() => {
-                                setExpiredStartSuggestions([]);
-                                router.push("/app/cart");
-                            }}
+                            onClick={handleBackToCartWithUpdates}
                         >
                             Back To Cart
                         </Button>
                         <Button
                             type="button"
-                            disabled={acceptingNewTime}
+                            disabled={
+                                acceptingNewTime ||
+                                !expiredStartSuggestions.some((s) => selectedSuggestionIds[s.cart_item_id] !== false)
+                            }
                             onClick={handleAcceptNewTime}
                             className="bg-[#1e3a8a] hover:bg-[#172554] text-white"
                         >
