@@ -433,7 +433,7 @@ export async function POST(request: NextRequest) {
                     minute: '2-digit',
                     hour12: false,
                 }).formatToParts(earliestArrival);
-                const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0);
+                const arrH24 = Number(h24Parts.find(p => p.type === 'hour')?.value ?? 0) % 24;
                 const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
                 const earliestArrivalMinutes = arrH24 * 60 + arrM;
 
@@ -489,7 +489,10 @@ export async function POST(request: NextRequest) {
                     }
 
                     // Suggest next valid 15-min increment with 7-min checkout buffer
-                    const suggestedStartMins = Math.min(23 * 60 + 45, Math.ceil((earliestArrivalMinutes + 7) / 15) * 15);
+                    const suggestedStartMins = Math.ceil((earliestArrivalMinutes + 7) / 15) * 15;
+                    if (suggestedStartMins >= 24 * 60) {
+                        return null;
+                    }
                     const suggestedEndMins = (suggestedStartMins + durationMins) % (24 * 60);
 
                     return {
@@ -520,9 +523,13 @@ export async function POST(request: NextRequest) {
                     const schedStartMinutes = (sh || 0) * 60 + (sm || 0);
                     if (schedStartMinutes < earliestArrivalMinutes) {
                         const msg = `Cannot book shift for ${todayStrInLenderTz} starting at ${todaySched.start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`;
-                        expiredStartSuggestions.push(
-                            buildStartTimeSuggestion(todaySched.start_time, todaySched.end_time || itemAny.shift_end_time, true, msg)
-                        );
+                        const suggestion = buildStartTimeSuggestion(todaySched.start_time, todaySched.end_time || itemAny.shift_end_time, true, msg);
+                        if (!suggestion) {
+                            return NextResponse.json({
+                                error: `No valid same-day shift start time remains for today (${todayStrInLenderTz}). Please reschedule or remove ${workerName}.`
+                            }, { status: 400 });
+                        }
+                        expiredStartSuggestions.push(suggestion);
                         continue;
                     }
                 } else if (itemAny.shift_start_time) {
@@ -530,9 +537,13 @@ export async function POST(request: NextRequest) {
                     const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
                     if (shiftStartMinutes < earliestArrivalMinutes) {
                         const msg = `Cannot book shift starting at ${itemAny.shift_start_time}: Minimum 30-minute SLA and ${noticeHours}-hour same-day notice requirement requires shift to start at or after ${formattedArrival}.`;
-                        expiredStartSuggestions.push(
-                            buildStartTimeSuggestion(itemAny.shift_start_time, itemAny.shift_end_time, false, msg)
-                        );
+                        const suggestion = buildStartTimeSuggestion(itemAny.shift_start_time, itemAny.shift_end_time, false, msg);
+                        if (!suggestion) {
+                            return NextResponse.json({
+                                error: `No valid same-day shift start time remains for today (${todayStrInLenderTz}). Please reschedule or remove ${workerName}.`
+                            }, { status: 400 });
+                        }
+                        expiredStartSuggestions.push(suggestion);
                         continue;
                     }
                 }

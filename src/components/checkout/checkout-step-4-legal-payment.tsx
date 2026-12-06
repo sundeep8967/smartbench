@@ -80,7 +80,7 @@ export function CheckoutStep4LegalPayment({
                 {modifiedAgreementAlert && (
                     <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center gap-2.5 text-xs font-semibold">
                         <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>Please review and accept the modified Agreements to continue.</span>
+                        <span>Please review and accept the modified Agreement(s) to continue.</span>
                     </div>
                 )}
 
@@ -107,8 +107,16 @@ export function CheckoutStep4LegalPayment({
                             const projectName = assignment?.projectName || "Assigned Site";
                             const isOngoing = item.booking_type === 'Long-Term' || item.booking_type === 'long';
 
-                            const startDateStr = new Date(item.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                            const endDateStr = new Date(item.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                            const formatDateOnly = (raw: string) => {
+                                const isoDate = String(raw || '').slice(0, 10);
+                                const [y, m, d] = isoDate.split('-').map(Number);
+                                if (y && m && d) {
+                                    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                                }
+                                return new Date(raw).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                            };
+                            const startDateStr = formatDateOnly(item.start_date);
+                            const endDateStr = formatDateOnly(item.end_date);
                             const formatTime12 = (t?: string | null) => {
                                 if (!t) return null;
                                 const [hStr, mStr] = t.split(':');
@@ -119,21 +127,46 @@ export function CheckoutStep4LegalPayment({
                                 const h12 = h % 12 === 0 ? 12 : h % 12;
                                 return `${String(h12).padStart(2, '0')}:${m.slice(0, 2)} ${ampm}`;
                             };
-                            const shiftWindowStr = (item.shift_start_time && item.shift_end_time)
+
+                            const calcHoursForWindow = (sTime?: string | null, eTime?: string | null, fallbackHrs?: number) => {
+                                let hrs = fallbackHrs ?? (item.shift_hours ? Number(item.shift_hours) : 8);
+                                if (sTime && eTime) {
+                                    const [sh, sm] = sTime.split(':').map(Number);
+                                    const [eh, em] = eTime.split(':').map(Number);
+                                    if (!isNaN(sh) && !isNaN(eh)) {
+                                        let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
+                                        if (elapsed <= 0) elapsed += 24 * 60;
+                                        const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
+                                        const net = Math.max(0, elapsed - unpaid);
+                                        if (net > 0) hrs = net / 60;
+                                    }
+                                }
+                                return hrs;
+                            };
+
+                            const selectedDates: string[] = Array.isArray(item.selected_dates) ? item.selected_dates : [];
+                            const schedulesMap = item.shift_schedules && typeof item.shift_schedules === 'object' ? item.shift_schedules : null;
+                            const overrideEntries = schedulesMap
+                                ? (selectedDates.length > 0 ? selectedDates : Object.keys(schedulesMap))
+                                    .filter((dStr) => schedulesMap[dStr]?.start_time && schedulesMap[dStr]?.end_time)
+                                    .map((dStr) => ({ date: dStr, sched: schedulesMap[dStr] }))
+                                : [];
+
+                            let shiftWindowStr = (item.shift_start_time && item.shift_end_time)
                                 ? `${formatTime12(item.shift_start_time)} - ${formatTime12(item.shift_end_time)}`
                                 : "07:00 AM - 03:30 PM";
+                            let billableHrs = calcHoursForWindow(item.shift_start_time, item.shift_end_time);
 
-                            let billableHrs = item.shift_hours ? Number(item.shift_hours) : 8;
-                            if (item.shift_start_time && item.shift_end_time) {
-                                const [sh, sm] = item.shift_start_time.split(':').map(Number);
-                                const [eh, em] = item.shift_end_time.split(':').map(Number);
-                                if (!isNaN(sh) && !isNaN(eh)) {
-                                    let elapsed = (eh * 60 + (em || 0)) - (sh * 60 + (sm || 0));
-                                    if (elapsed <= 0) {
-                                        elapsed += 24 * 60; // Overnight shift spanning midnight
-                                    }
-                                    const unpaid = elapsed > 5 * 60 ? (elapsed >= 9 * 60 ? 60 : 30) : 0;
-                                    billableHrs = Math.max(0, elapsed - unpaid) / 60 || (item.shift_hours ? Number(item.shift_hours) : 8);
+                            if (!isOngoing && overrideEntries.length > 0 && (selectedDates.length <= 1 || overrideEntries.length === selectedDates.length)) {
+                                const uniqueWindows = new Set(overrideEntries.map((o) => `${o.sched.start_time}-${o.sched.end_time}`));
+                                if (uniqueWindows.size === 1) {
+                                    const only = overrideEntries[0].sched;
+                                    shiftWindowStr = `${formatTime12(only.start_time)} - ${formatTime12(only.end_time)}`;
+                                    billableHrs = calcHoursForWindow(only.start_time, only.end_time, only.hours != null ? Number(only.hours) : undefined);
+                                } else {
+                                    shiftWindowStr = overrideEntries
+                                        .map((o) => `${formatDateOnly(o.date)}: ${formatTime12(o.sched.start_time)} - ${formatTime12(o.sched.end_time)}`)
+                                        .join('; ');
                                 }
                             }
 

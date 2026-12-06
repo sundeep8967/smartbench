@@ -282,6 +282,7 @@ function CheckoutContent() {
     const handleAcceptNewTime = async () => {
         if (expiredStartSuggestions.length === 0) return;
         setAcceptingNewTime(true);
+        let anyUpdated = false;
         try {
             await Promise.all(
                 expiredStartSuggestions.map(async (suggestion) => {
@@ -313,14 +314,9 @@ function CheckoutContent() {
                     if (!patchRes.ok) {
                         throw new Error(patchData.error || "Failed to update start time");
                     }
+                    anyUpdated = true;
                 })
             );
-
-            const cartRes = await fetch("/api/cart");
-            if (cartRes.ok) {
-                const updatedItems = await cartRes.json();
-                setCartItems(updatedItems);
-            }
 
             setExpiredStartSuggestions([]);
             setAgreementResetKey((k) => k + 1);
@@ -332,6 +328,13 @@ function CheckoutContent() {
                 variant: "destructive",
             });
         } finally {
+            if (anyUpdated) {
+                const cartRes = await fetch("/api/cart").catch(() => null);
+                if (cartRes?.ok) {
+                    const updatedItems = await cartRes.json().catch(() => null);
+                    if (Array.isArray(updatedItems)) setCartItems(updatedItems);
+                }
+            }
             setAcceptingNewTime(false);
         }
     };
@@ -564,7 +567,7 @@ function CheckoutContent() {
                                 router.push("/app/cart");
                             }}
                         >
-                            Cancel Booking
+                            Back To Cart
                         </Button>
                         <Button
                             type="button"

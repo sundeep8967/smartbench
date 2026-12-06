@@ -50,10 +50,16 @@ export async function GET(request: NextRequest) {
 
     const { data: workerProfiles } = await adminDb
         .from('worker_profiles')
-        .select('user_id')
+        .select('user_id, same_day_notice_hours')
         .in('user_id', workerIds);
 
     const profileSet = new Set<string>((workerProfiles || []).map((p: any) => p.user_id));
+    const noticeHoursMap = new Map<string, number>();
+    (workerProfiles || []).forEach((p: any) => {
+        if (p.same_day_notice_hours != null) {
+            noticeHoursMap.set(p.user_id, Number(p.same_day_notice_hours));
+        }
+    });
 
     // 2. Verify Lending Company membership and company existence
     const { data: memberships } = await adminDb
@@ -85,10 +91,10 @@ export async function GET(request: NextRequest) {
     // 4. Verify worker availability records & calendar dates
     const { data: workerAvailabilityList } = await (adminDb as any)
         .from('worker_availability')
-        .select('worker_id, available_dates, is_active, same_day_notice_hours')
+        .select('worker_id, available_dates, is_active')
         .in('worker_id', workerIds);
 
-    const availMap = new Map<string, { available_dates?: string[]; is_active?: boolean; same_day_notice_hours?: number | null }>();
+    const availMap = new Map<string, { available_dates?: string[]; is_active?: boolean }>();
     (workerAvailabilityList || []).forEach((a: any) => {
         availMap.set(a.worker_id, a);
     });
@@ -117,6 +123,7 @@ export async function GET(request: NextRequest) {
         worker_id: string;
         worker_name: string;
         reason: string;
+        code?: string;
     }> = [];
 
     const errors: string[] = [];
@@ -319,7 +326,6 @@ export async function GET(request: NextRequest) {
         }
 
         // A2. Same-Day SLA + Notice Earliest Start Time Check (catch expired same-day cart items before /app/checkout)
-        const availForSla = availMap.get(item.worker_id);
         if (checkDates.includes(todayStrInLenderTz)) {
             const lenderComp = lenderCId ? lenderCompanyMap.get(lenderCId) : null;
             const slaConfig: SlaConfig = {
@@ -329,7 +335,7 @@ export async function GET(request: NextRequest) {
                 quietHoursEnd: String(lenderComp?.quiet_hours_end || "05:00").slice(0, 5),
                 timezone: tz,
             };
-            const noticeHours = Number(availForSla?.same_day_notice_hours ?? 1.5);
+            const noticeHours = noticeHoursMap.get(item.worker_id) ?? 1.5;
             const now = new Date();
             const arrivalDate = computeEarliestPossibleArrival(slaConfig, noticeHours, now);
             const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
@@ -355,7 +361,7 @@ export async function GET(request: NextRequest) {
 
             if (arrDateStr > todayStrInLenderTz) {
                 const reason = `Same-day booking for today is no longer available (earliest allowable arrival is ${formattedArrival} on ${arrDateStr}). Please edit the schedule.`;
-                invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason });
+                invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason, code: "START_TIME_EXPIRED" });
                 errors.push(`${workerName}: ${reason}`);
                 continue;
             }
@@ -365,7 +371,7 @@ export async function GET(request: NextRequest) {
                 const shiftStartMinutes = (sh || 0) * 60 + (sm || 0);
                 if (shiftStartMinutes < earliestArrivalMinutes) {
                     const reason = `Shift starting at ${String(effectiveStartTime).slice(0, 5)} requires start at or after ${formattedArrival} (30-min SLA + ${noticeHours}h notice). Please edit the schedule.`;
-                    invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason });
+                    invalidItems.push({ id: item.id, worker_id: item.worker_id, worker_name: workerName, reason, code: "START_TIME_EXPIRED" });
                     errors.push(`${workerName}: ${reason}`);
                     continue;
                 }

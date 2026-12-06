@@ -9,13 +9,14 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2, CalendarClock } from "lucide-react";
 
 interface InvalidItem {
     id: string;
     worker_id: string;
     worker_name: string;
     reason: string;
+    code?: string;
 }
 
 interface CartValidationDialogProps {
@@ -23,6 +24,7 @@ interface CartValidationDialogProps {
     onClose: () => void;
     invalidItems: InvalidItem[];
     onRemoveInvalid: (ids: string[]) => Promise<void>;
+    onEditItem?: (cartItemId: string) => void;
     removing: boolean;
 }
 
@@ -31,8 +33,10 @@ export function CartValidationDialog({
     onClose,
     invalidItems,
     onRemoveInvalid,
+    onEditItem,
     removing,
 }: CartValidationDialogProps) {
+    const isStartTimeOnly = invalidItems.length > 0 && invalidItems.every(i => i.code === "START_TIME_EXPIRED");
     return (
         <Dialog open={open} onOpenChange={open => !open && onClose()}>
             <DialogContent className="sm:max-w-[480px]">
@@ -40,11 +44,13 @@ export function CartValidationDialog({
                     <div className="flex items-center gap-2 text-amber-600 mb-1">
                         <AlertTriangle className="h-5 w-5" />
                         <DialogTitle className="text-base font-bold text-gray-900">
-                            Worker(s) Unavailable
+                            {isStartTimeOnly ? "Schedule Update Required" : "Worker(s) Unavailable"}
                         </DialogTitle>
                     </div>
                     <DialogDescription className="text-xs text-gray-600">
-                        Before proceeding to checkout, we verified the worker(s) in your cart. The following worker(s) are no longer available:
+                        {isStartTimeOnly
+                            ? "Before proceeding to checkout, we verified the shift start times in your cart. Please update the schedule or remove the item(s):"
+                            : "Before proceeding to checkout, we verified the worker(s) in your cart. The following worker(s) are no longer available:"}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -52,17 +58,29 @@ export function CartValidationDialog({
                     {invalidItems.map(item => (
                         <div
                             key={item.id}
-                            className="p-3 bg-red-50/70 border border-red-200 rounded-xl space-y-1"
+                            className="p-3 bg-red-50/70 border border-red-200 rounded-xl space-y-1.5"
                         >
-                            <p className="text-xs font-bold text-red-900 flex items-center justify-between">
+                            <p className="text-xs font-bold text-red-900 flex items-center justify-between gap-2">
                                 <span>{item.worker_name}</span>
-                                <span className="text-[10px] uppercase font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded">
-                                    Unavailable
+                                <span className="text-[10px] uppercase font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded shrink-0">
+                                    {item.code === "START_TIME_EXPIRED" ? "Time Expired" : "Unavailable"}
                                 </span>
                             </p>
                             <p className="text-[11px] text-red-700 leading-snug">
                                 {item.reason}
                             </p>
+                            {item.code === "START_TIME_EXPIRED" && onEditItem && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => onEditItem(item.id)}
+                                    className="h-7 px-2.5 text-[11px] font-semibold border-amber-300 bg-white text-amber-900 hover:bg-amber-50 gap-1"
+                                >
+                                    <CalendarClock className="h-3 w-3" />
+                                    Edit Schedule
+                                </Button>
+                            )}
                         </div>
                     ))}
                 </div>
