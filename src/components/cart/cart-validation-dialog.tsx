@@ -36,7 +36,7 @@ export function CartValidationDialog({
     onEditItem,
     removing,
 }: CartValidationDialogProps) {
-    const isStartTimeOnly = invalidItems.length > 0 && invalidItems.every(i => i.code === "START_TIME_EXPIRED");
+    const isEditableOnly = invalidItems.length > 0 && invalidItems.every(i => i.code === "START_TIME_EXPIRED" || i.code === "PAST_DATE");
     return (
         <Dialog open={open} onOpenChange={open => !open && onClose()}>
             <DialogContent className="sm:max-w-[480px]">
@@ -44,12 +44,12 @@ export function CartValidationDialog({
                     <div className="flex items-center gap-2 text-amber-600 mb-1">
                         <AlertTriangle className="h-5 w-5" />
                         <DialogTitle className="text-base font-bold text-gray-900">
-                            {isStartTimeOnly ? "Schedule Update Required" : "Worker(s) Unavailable"}
+                            {isEditableOnly ? "Schedule Update Required" : "Worker(s) Unavailable"}
                         </DialogTitle>
                     </div>
                     <DialogDescription className="text-xs text-gray-600">
-                        {isStartTimeOnly
-                            ? "Before proceeding to checkout, we verified the shift start times in your cart. Please update the schedule or remove the item(s):"
+                        {isEditableOnly
+                            ? "Before proceeding to checkout, we verified the scheduled dates and start times in your cart. Please update the schedule or remove the item(s):"
                             : "Before proceeding to checkout, we verified the worker(s) in your cart. The following worker(s) are no longer available:"}
                     </DialogDescription>
                 </DialogHeader>
@@ -63,13 +63,13 @@ export function CartValidationDialog({
                             <p className="text-xs font-bold text-red-900 flex items-center justify-between gap-2">
                                 <span>{item.worker_name}</span>
                                 <span className="text-[10px] uppercase font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded shrink-0">
-                                    {item.code === "START_TIME_EXPIRED" ? "Time Expired" : "Unavailable"}
+                                    {item.code === "START_TIME_EXPIRED" ? "Time Expired" : item.code === "PAST_DATE" ? "Past Date" : "Unavailable"}
                                 </span>
                             </p>
                             <p className="text-[11px] text-red-700 leading-snug">
                                 {item.reason}
                             </p>
-                            {item.code === "START_TIME_EXPIRED" && onEditItem && (
+                            {(item.code === "START_TIME_EXPIRED" || item.code === "PAST_DATE") && onEditItem && (
                                 <Button
                                     type="button"
                                     size="sm"
