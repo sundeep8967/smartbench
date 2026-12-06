@@ -29,11 +29,18 @@ export default function CartPage() {
 
     // Borrower Insurance Compliance
     const [buyerCompliance, setBuyerCompliance] = useState<{ isCompliant: boolean; missingTypes: string[] } | null>(null);
+    const [showShiftsUpdatedAlert, setShowShiftsUpdatedAlert] = useState(false);
 
     useEffect(() => {
         refreshCart();
         fetchStripeStatus();
         fetchBuyerCompliance();
+        if (typeof window !== "undefined") {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("shiftsUpdated") === "1") {
+                setShowShiftsUpdatedAlert(true);
+            }
+        }
     }, [refreshCart]);
 
     const fetchBuyerCompliance = async () => {
@@ -189,6 +196,12 @@ export default function CartPage() {
 
     return (
         <div className="w-full space-y-6 max-w-5xl mx-auto py-2">
+            {showShiftsUpdatedAlert && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center gap-2.5 text-xs font-semibold">
+                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>Affected Shifts have been updated. Please review the changes in the Cart.</span>
+                </div>
+            )}
             {cartItems.length === 0 ? (
                 <div className="text-center py-20 border-2 border-dashed border-card-border rounded-2xl bg-gray-50/50">
                     <div className="h-14 w-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
