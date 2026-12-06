@@ -292,6 +292,11 @@ export default function CartPage() {
                 onClose={() => setValidationDialogOpen(false)}
                 invalidItems={invalidItems}
                 onRemoveInvalid={handleRemoveInvalidBatch}
+                onEditItem={(cartItemId) => {
+                    const target = cartItems.find((i: any) => i.id === cartItemId);
+                    setValidationDialogOpen(false);
+                    if (target) setEditingItem(target);
+                }}
                 removing={batchRemoving}
             />
 

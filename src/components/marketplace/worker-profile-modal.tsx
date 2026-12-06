@@ -430,7 +430,7 @@ export function WorkerProfileModal({
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const rawArrivalMinutes = arrH24 * 60 + arrM;
         // Ceil to next 15-minute interval with a 7-minute checkout buffer so the selected slot won't expire mid-checkout
-        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 7) / 15) * 15);
+        const arrivalMinutes = Math.ceil((rawArrivalMinutes + 7) / 15) * 15;
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         // Formatted 12-hour arrival display for raw unrounded time (e.g. "07:31 PM")
@@ -647,8 +647,8 @@ export function WorkerProfileModal({
         }
         if (isDateToday(dateStr)) {
             if (earliestSameDayArrival) {
-                // If earliest arrival falls on a subsequent day (e.g. after business hours / quiet hours rollover), today cannot be booked
-                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                // If earliest arrival falls on a subsequent day or past the last 15-min slot (23:45), today cannot be booked
+                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr || earliestSameDayArrival.arrivalMinutes >= 24 * 60) {
                     return false;
                 }
                 // If earliest allowable arrival + minimum shift length exceeds latest end time, today cannot be booked
@@ -858,7 +858,7 @@ export function WorkerProfileModal({
             if (!todayOverrideStart && startTotalMinutes < earliestSameDayArrival.rawArrivalMinutes) {
                 return {
                     isViolated: true,
-                    reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedRawArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
+                    reason: `Shift start time (${startTime}) is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}) considering 30-min SLA and ${earliestSameDayArrival.noticeHours}h same-day notice.`,
                 };
             }
         }
@@ -877,7 +877,7 @@ export function WorkerProfileModal({
                         if (customStartM !== null && customStartM < earliestSameDayArrival.rawArrivalMinutes) {
                             return {
                                 isViolated: true,
-                                reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedRawArrival}).`,
+                                reason: `Custom shift start time (${shiftOverrides[d].startTime}) on ${d} is earlier than earliest allowable start time (${earliestSameDayArrival.formattedArrival}).`,
                             };
                         }
                     }

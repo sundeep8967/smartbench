@@ -435,7 +435,7 @@ export function EditScheduleModal({
         const arrM = Number(h24Parts.find(p => p.type === 'minute')?.value ?? 0);
         const rawArrivalMinutes = arrH24 * 60 + arrM;
         // Ceil to next 15-minute interval with a 7-minute checkout buffer so the selected slot won't expire mid-checkout
-        const arrivalMinutes = Math.min(24 * 60, Math.ceil((rawArrivalMinutes + 7) / 15) * 15);
+        const arrivalMinutes = Math.ceil((rawArrivalMinutes + 7) / 15) * 15;
         const arrDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(arrivalDate);
 
         // Formatted 12-hour arrival display (matching the 30-min rounded arrival slot)
@@ -483,7 +483,7 @@ export function EditScheduleModal({
             if (!sameDayOptIn) return false;
             if (earliestSameDayArrival) {
                 // If earliest arrival falls on a subsequent day (e.g. after business hours / quiet hours rollover), today cannot be booked
-                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr) {
+                if (earliestSameDayArrival.arrivalDateStr > earliestSameDayArrival.todayStr || earliestSameDayArrival.arrivalMinutes >= 24 * 60) {
                     return false;
                 }
                 const wLatest = parseTimeToMinutes(cartItem.employee_profile?.latest_end_time);
@@ -1288,7 +1288,7 @@ export function EditScheduleModal({
                                     <div>
                                         <p className="font-bold text-[11px] text-amber-950">Allowable Start Time Notice</p>
                                         <p className="text-[10.5px] text-amber-800 leading-normal">
-                                            Shift start time ({startTime}) is earlier than earliest allowable start time ({earliestSameDayArrival.formattedRawArrival}) considering 30-min SLA and {earliestSameDayArrival.noticeHours}h same-day notice.
+                                            Shift start time ({startTime}) is earlier than earliest allowable start time ({earliestSameDayArrival.formattedArrival}) considering 30-min SLA and {earliestSameDayArrival.noticeHours}h same-day notice.
                                         </p>
                                     </div>
                                 </div>
