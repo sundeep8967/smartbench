@@ -151,7 +151,7 @@ export async function PUT(req: NextRequest) {
             return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
         }
 
-        const adminDb = createAdminClient();
+        const adminDb = await createAdminClient();
         const body = await req.json();
         const {
             id,
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
         }
 
-        const adminDb = createAdminClient();
+        const adminDb = await createAdminClient();
         const body = await req.json();
         const {
             name,
@@ -292,7 +292,7 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: "Valid tier id is required" }, { status: 400 });
         }
 
-        const adminDb = createAdminClient();
+        const adminDb = await createAdminClient();
         const { error: deleteErr } = await (adminDb as any)
             .from('cancellation_tiers')
             .delete()
