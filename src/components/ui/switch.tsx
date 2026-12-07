@@ -60,9 +60,9 @@ function YesNoSwitch({
         }
       }}
       className={cn(
-        "relative inline-flex h-7 w-16 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2",
+        "relative inline-flex h-7 w-16 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-        checked ? "bg-blue-600" : "bg-slate-300",
+        checked ? "bg-primary" : "bg-slate-300",
         className
       )}
     >
