@@ -1,5 +1,5 @@
 
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { getTenantContext } from "@/lib/auth/get-tenant-context";
 
@@ -12,23 +12,22 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        // Find user's company
         const member = await getTenantContext(supabase, user.id);
 
         if (!member) {
             return NextResponse.json({ error: 'Company not found' }, { status: 404 });
         }
 
-        // Mock Update: Set some verification flag or just acknowledge step completion
-        // Real impl would check Stripe session status.
-        // For now, we assume "Verified" if this endpoint is called in Dev.
+        const admin = await createAdminClient();
+        const { error: updateError } = await admin
+            .from('companies')
+            .update({ kyb_status: 'verified' })
+            .eq('id', member.company_id);
 
-        // We might want to store 'kyb_verified' on companies?
-        // Schema checks: 'companies' doesn't have explicit 'kyb_status' column in schema-identity.md.
-        // It has 'tax_exempt_status'.
-        // We'll increment onboarding step or just return success.
-        // Since we track session in `onboarding_sessions`, we might update that if implemented.
-        // But simplified flow: Client navigates. Database persists implicit state via "completed fields".
+        if (updateError) {
+            console.error('[onboarding/step2] Failed to update kyb_status:', updateError);
+            return NextResponse.json({ error: updateError.message }, { status: 500 });
+        }
 
         return NextResponse.json({ success: true });
     } catch (err: any) {

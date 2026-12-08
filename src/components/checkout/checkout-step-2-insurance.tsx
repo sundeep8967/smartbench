@@ -201,7 +201,7 @@ export function CheckoutStep2Insurance({
                             : (autoPolicy?.auto_covered_autos || "any_auto");
                         const autoAddtlIns = autoPolicy?.auto_additional_insured ? "blanket" : (autoPolicy?.additional_insured_type || "blanket");
                         const autoSubroWaiver = autoPolicy?.blanket_waiver_of_subrogation !== false ? "Yes" : "No";
-                        const autoDocUrl = autoPolicy?.document_url || "/sample-coi.pdf";
+                        const autoDocUrl = autoPolicy?.document_url || null;
 
                         // Workers Compensation field mapping
                         const wcCarrier = wcPolicy?.carrier_name || "Travelers / State Statutory Fund";
@@ -214,7 +214,7 @@ export function CheckoutStep2Insurance({
                             ? wcPolicy.wc_specific_states.join(', ') 
                             : (wcPolicy?.wc_part3_other_states || "MN, WI (All Secondment States)");
                         const wcSubroWaiver = wcPolicy?.blanket_waiver_of_subrogation !== false ? "Yes" : "No";
-                        const wcDocUrl = wcPolicy?.document_url || "/sample-coi.pdf";
+                        const wcDocUrl = wcPolicy?.document_url || null;
 
                         // General Liability field mapping
                         const glCarrier = glPolicy?.carrier_name || "The Hartford";
@@ -224,7 +224,7 @@ export function CheckoutStep2Insurance({
                         const glPerOcc = formatCurrency(glPolicy?.per_occurrence_limit, "$1,000,000");
                         const glGenAgg = formatCurrency(glPolicy?.general_aggregate_limit, "$2,000,000");
                         const glSubroWaiver = glPolicy?.blanket_waiver_of_subrogation !== false ? "Yes" : "No";
-                        const glDocUrl = glPolicy?.document_url || "/sample-coi.pdf";
+                        const glDocUrl = glPolicy?.document_url || null;
 
                         return (
                             <div
@@ -266,15 +266,19 @@ export function CheckoutStep2Insurance({
                                                         AUTOMOBILE LIABILITY
                                                     </h4>
                                                 </div>
-                                                <a
-                                                    href={autoDocUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
+                                                {autoDocUrl ? (
+                                                    <a
+                                                        href={autoDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                    >
+                                                        <FileText size={15} className="text-blue-800" />
+                                                        <span>View PDF</span>
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                                )}
                                             </div>
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -325,15 +329,19 @@ export function CheckoutStep2Insurance({
                                                         WORKERS COMPENSATION
                                                     </h4>
                                                 </div>
-                                                <a
-                                                    href={wcDocUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
+                                                {wcDocUrl ? (
+                                                    <a
+                                                        href={wcDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                    >
+                                                        <FileText size={15} className="text-blue-800" />
+                                                        <span>View PDF</span>
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                                )}
                                             </div>
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -388,15 +396,19 @@ export function CheckoutStep2Insurance({
                                                         GENERAL LIABILITY
                                                     </h4>
                                                 </div>
-                                                <a
-                                                    href={glDocUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                                >
-                                                    <FileText size={15} className="text-blue-800" />
-                                                    <span>View PDF</span>
-                                                </a>
+                                                {glDocUrl ? (
+                                                    <a
+                                                        href={glDocUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                    >
+                                                        <FileText size={15} className="text-blue-800" />
+                                                        <span>View PDF</span>
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                                )}
                                             </div>
 
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
