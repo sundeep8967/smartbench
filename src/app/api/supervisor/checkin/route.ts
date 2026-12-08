@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
         }
 
         const body = await req.json();
-        const { project_id, gps_lat, gps_lng, gps_accuracy_m, photo_url } = body || {};
+        const { project_id, gps_lat, gps_lng, gps_accuracy_m, photo_url, attestation_reason } = body || {};
         if (!project_id) {
             return NextResponse.json({ error: "project_id is required" }, { status: 400 });
         }
@@ -102,13 +102,20 @@ export async function POST(req: NextRequest) {
             project.geofence_radius_feet ?? 500
         );
 
-        if (geo.verdict === "outside_geofence" || geo.verdict === "low_accuracy" || geo.verdict === "permission_denied") {
+        const needsAttestation =
+            geo.verdict === "outside_geofence" ||
+            geo.verdict === "low_accuracy" ||
+            geo.verdict === "permission_denied" ||
+            geo.verdict === "unavailable";
+
+        if (needsAttestation && (!photo_url || !attestation_reason?.trim())) {
             return NextResponse.json(
                 {
                     error:
                         geo.verdict === "outside_geofence"
                             ? `You are ${geo.distanceFeet ?? "?"} ft from ${project.name} (limit ${geo.radiusFeet} ft).`
-                            : `GPS accuracy is too low (${geo.accuracyFeet ?? "?"} ft). Move to an open area and retry.`,
+                            : "GPS could not be verified. Please attest on-site with a photo and reason.",
+                    requires_attestation: true,
                     geofence: geo,
                 },
                 { status: 400 }
