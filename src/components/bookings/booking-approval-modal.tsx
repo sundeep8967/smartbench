@@ -799,7 +799,7 @@ export function BookingApprovalModal({
                                             <div className="space-y-2">
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Carrier:</span>
-                                                    <span className="font-bold text-gray-900">{autoPolicy?.carrier_name || "Allstate Ins Group"}</span>
+                                                    <span className="font-bold text-gray-900">{autoPolicy?.carrier_name || "Not provided"}</span>
                                                 </div>
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Policy Number:</span>
@@ -860,7 +860,7 @@ export function BookingApprovalModal({
                                             <div className="space-y-2">
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Carrier:</span>
-                                                    <span className="font-bold text-gray-900">{wcPolicy?.carrier_name || "Allstate Ins Group"}</span>
+                                                    <span className="font-bold text-gray-900">{wcPolicy?.carrier_name || "Not provided"}</span>
                                                 </div>
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Policy Number:</span>
@@ -925,7 +925,7 @@ export function BookingApprovalModal({
                                             <div className="space-y-2">
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Insurance Carrier:</span>
-                                                    <span className="font-bold text-gray-900">{glPolicy?.carrier_name || "Allstate Ins Group"}</span>
+                                                    <span className="font-bold text-gray-900">{glPolicy?.carrier_name || "Not provided"}</span>
                                                 </div>
                                                 <div className="flex items-baseline gap-1.5">
                                                     <span className="text-gray-500 font-medium shrink-0">Policy Number:</span>

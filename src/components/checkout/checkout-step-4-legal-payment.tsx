@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Lock, ArrowLeft, ArrowRight, Loader2, CreditCard, ExternalLink, ShieldCheck, AlertTriangle } from "lucide-react";
+import { jsPDF } from "jspdf";
 import { CheckoutStripeProvider } from "@/components/checkout/stripe-checkout-form";
 
 interface Step4LegalPaymentProps {
@@ -186,24 +187,41 @@ export function CheckoutStep4LegalPayment({
                                         <button
                                             type="button"
                                             onClick={() => {
-                                                const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8" /><title>SWO #${swoNum} — ${fullName}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:24px;color:#111;line-height:1.6}h1{font-size:18px;margin-bottom:4px}p.meta{color:#555;font-size:13px;margin-bottom:20px}blockquote{border-left:3px solid #1e3a8a;padding-left:14px;font-family:monospace;font-size:12px;color:#333}</style>
-</head>
-<body>
-<h1>Secondment Work Order (SWO #${swoNum})</h1>
-<p class="meta">Worker: <strong>${fullName}</strong> &nbsp;|&nbsp; Lender: <strong>${lenderName}</strong> &nbsp;|&nbsp; Project: <strong>${projectName}</strong><br/>Schedule: ${scheduleSpan}</p>
-<blockquote>"This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine. ${lenderName} ('Lending Employer') agrees to assign ${fullName} ('Seconded Employee') to the Borrowing Employer for ${projectName} (${scheduleSpan}). Borrowing Employer exercises operational direction and on-site safety supervision over the day-to-day tasks while Lending Employer maintains payroll, statutory workers' compensation, and W-2 employer status. Parties mutually waive non-contractual indemnity claims in accordance with the SmartBench Master Secondment Framework."</blockquote>
-</body>
-</html>`;
-                                                const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-                                                const url = URL.createObjectURL(blob);
-                                                const a = document.createElement('a');
-                                                a.href = url;
-                                                a.download = `SWO-${swoNum}.html`;
-                                                a.click();
-                                                URL.revokeObjectURL(url);
+                                                const doc = new jsPDF({ unit: "pt", format: "letter" });
+                                                const margin = 54;
+                                                const maxWidth = doc.internal.pageSize.getWidth() - margin * 2;
+                                                let y = 64;
+
+                                                doc.setFont("helvetica", "bold");
+                                                doc.setFontSize(16);
+                                                doc.setTextColor(17, 24, 39);
+                                                doc.text(`Secondment Work Order (SWO #${swoNum})`, margin, y);
+                                                y += 24;
+
+                                                doc.setFont("helvetica", "normal");
+                                                doc.setFontSize(10);
+                                                doc.setTextColor(75, 85, 99);
+                                                const metaLines = doc.splitTextToSize(
+                                                    `Worker: ${fullName}  |  Lender: ${lenderName}  |  Project: ${projectName}\nSchedule: ${scheduleSpan}`,
+                                                    maxWidth
+                                                );
+                                                doc.text(metaLines, margin, y);
+                                                y += metaLines.length * 14 + 16;
+
+                                                doc.setFont("courier", "italic");
+                                                doc.setFontSize(9.5);
+                                                doc.setTextColor(55, 65, 81);
+                                                const legalText = `"This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine. ${lenderName} ('Lending Employer') agrees to assign ${fullName} ('Seconded Employee') to the Borrowing Employer for ${projectName} (${scheduleSpan}). Borrowing Employer exercises operational direction and on-site safety supervision over the day-to-day tasks while Lending Employer maintains payroll, statutory workers' compensation, and W-2 employer status. Parties mutually waive non-contractual indemnity claims in accordance with the SmartBench Master Secondment Framework."`;
+                                                const legalLines = doc.splitTextToSize(legalText, maxWidth - 16);
+                                                const accentHeight = Math.max(40, legalLines.length * doc.getLineHeight() + 12);
+
+                                                doc.setDrawColor(30, 58, 138);
+                                                doc.setLineWidth(2);
+                                                doc.line(margin, y, margin, y + accentHeight);
+
+                                                doc.text(legalLines, margin + 12, y + 10);
+
+                                                doc.save(`SWO-${swoNum}.pdf`);
                                             }}
                                             className="inline-flex items-center gap-1 text-primary hover:underline font-semibold text-[11px] shrink-0 cursor-pointer"
                                         >

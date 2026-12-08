@@ -7,9 +7,11 @@ import { Label } from "@/components/ui/label";
 import { AddressInput, AddressComponents } from "@/components/ui/address-input";
 import { LocationPickerMap } from "@/components/ui/location-picker-map";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useToast } from "@/components/ui/use-toast";
 import Link from "next/link";
 
 export default function Step1Info() {
+    const { toast } = useToast();
     const [loading, setLoading] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [formData, setFormData] = useState({
@@ -45,7 +47,11 @@ export default function Step1Info() {
             // MVP geo-restriction: Minnesota only
             const state = (components.state || "").toLowerCase();
             if (state && state !== "minnesota" && state !== "mn") {
-                alert("📍 SmartBench is currently available in Minnesota only. We're expanding soon!");
+                toast({
+                    title: "Minnesota Only",
+                    description: "SmartBench is currently available in Minnesota only. We're expanding soon!",
+                    variant: "destructive",
+                });
                 setFormData(prev => ({ ...prev, address: "", lat: undefined, lng: undefined }));
                 return;
             }
@@ -85,7 +91,11 @@ export default function Step1Info() {
             window.location.href = "/app";
         } catch (error: any) {
             console.error(error);
-            alert(error.message || "Error saving company info. Please try again.");
+            toast({
+                title: "Error",
+                description: error.message || "Error saving company info. Please try again.",
+                variant: "destructive",
+            });
         } finally {
             setLoading(false);
         }
