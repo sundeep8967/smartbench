@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { SwRegister } from "@/components/pwa/sw-register";
-import { SupervisorAttestationModal, SupervisorReviewModal } from "./SupervisorModals";
+import { SupervisorAttestationModal, SupervisorReviewModal, SupervisorMissingTimesheetModal } from "./SupervisorModals";
 import { captureFreshGps, evaluateGeofence } from "@/lib/utils/geofence";
 import {
     savePendingPunchEvent,
@@ -60,6 +60,7 @@ export default function SupervisorClient({
     const [attestationReason, setAttestationReason] = useState("");
     const [attestationPhoto, setAttestationPhoto] = useState<File | null>(null);
     const [reviewWorker, setReviewWorker] = useState<RosterWorker | null>(null);
+    const [missingTimesheetWorker, setMissingTimesheetWorker] = useState<RosterWorker | null>(null);
     const pendingPunchRef = useRef<{
         worker: RosterWorker;
         eventType: "clock_in" | "break_start" | "break_end" | "clock_out";
@@ -394,6 +395,16 @@ export default function SupervisorClient({
                                                     ? "Clocked In"
                                                     : "Not Clocked In"}
                                             </p>
+                                            {!isCompleted && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={busy}
+                                                    onClick={() => setMissingTimesheetWorker(w)}
+                                                >
+                                                    No Timesheet Received
+                                                </Button>
+                                            )}
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             {!entry?.clock_in && (
@@ -444,6 +455,16 @@ export default function SupervisorClient({
                                                     onClick={() => handleWorkerPunchClick(w, "clock_out")}
                                                 >
                                                     <LogOut className="h-3.5 w-3.5 mr-1" /> Clock Out
+                                                </Button>
+                                            )}
+                                            {!isCompleted && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={busy}
+                                                    onClick={() => setMissingTimesheetWorker(w)}
+                                                >
+                                                    No Timesheet Received
                                                 </Button>
                                             )}
                                         </div>
@@ -499,6 +520,34 @@ export default function SupervisorClient({
                 onConfirm={() => {
                     toast({ title: "Sent to Worker", description: `Timesheet for ${reviewWorker?.worker_name} sent for worker approval.` });
                     setReviewWorker(null);
+                }}
+            />
+
+            <SupervisorMissingTimesheetModal
+                workerName={missingTimesheetWorker?.worker_name ?? null}
+                hasClockIn={Boolean(missingTimesheetWorker?.time_entry?.clock_in)}
+                onClose={() => setMissingTimesheetWorker(null)}
+                onSubmit={async (payload) => {
+                    if (!missingTimesheetWorker || !selectedProject) return;
+                    const res = await fetch("/api/supervisor/missing-timesheet", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            ...payload,
+                            booking_id: missingTimesheetWorker.booking_id,
+                            project_id: selectedProject.id,
+                            worker_id: missingTimesheetWorker.worker_id,
+                            time_entry_id: missingTimesheetWorker.time_entry?.id ?? null,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        const msg = data.error || "Failed to update missing timesheet";
+                        toast({ title: "Error", description: msg, variant: "destructive" });
+                        throw new Error(msg);
+                    }
+                    toast({ title: "Updated", description: `Missing timesheet action (${payload.action}) saved.` });
+                    await loadStatusAndRoster(selectedProject.id);
                 }}
             />
         </div>
