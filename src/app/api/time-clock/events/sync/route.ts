@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { reconcileLateEvent } from "@/lib/utils/late-upload-reconcile";
 
 export const dynamic = "force-dynamic";
 
@@ -54,9 +55,10 @@ export async function POST(request: NextRequest) {
             exception_reason,
         } = payload;
 
-        if (!client_event_id || !booking_id || !event_type || !tap_time) {
+        const VALID_EVENT_TYPES = new Set(["clock_in", "break_start", "break_end", "clock_out"]);
+        if (!client_event_id || !booking_id || !event_type || !tap_time || !VALID_EVENT_TYPES.has(event_type)) {
             return NextResponse.json(
-                { error: "Missing required event fields" },
+                { error: "Missing or invalid required event fields" },
                 { status: 400 }
             );
         }
@@ -135,7 +137,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const effectiveWorkerId = worker_id || booking.worker_id;
+        const effectiveWorkerId = booking.worker_id;
         const effectiveProjectId = project_id || booking.project_id;
         const tapDateStr = String(tap_time).slice(0, 10);
 
@@ -191,13 +193,49 @@ export async function POST(request: NextRequest) {
                     updates.notes = `${existingNotes}[EXCEPTION:${exception_type}] ${exception_reason}`;
                 }
             }
-            const { data: updated } = await adminDb
-                .from("time_entries")
-                .update(updates)
-                .eq("id", timeEntry.id)
-                .select()
-                .single();
-            if (updated) timeEntry = updated;
+            const reconciliation = reconcileLateEvent({
+                eventType: event_type,
+                tapTime: tap_time,
+                existingEntry: timeEntry,
+            });
+
+            if (reconciliation.outcome === "conflict_pending") {
+                const { error: pauseErr } = await adminDb
+                    .from("time_entries")
+                    .update({ auto_approval_at: null })
+                    .eq("id", timeEntry.id);
+                if (pauseErr) return NextResponse.json({ error: pauseErr.message }, { status: 500 });
+                const { error: notifErr } = await (adminDb as any).from("notifications").insert({
+                    user_id: effectiveWorkerId,
+                    type: "late_upload_conflict",
+                    title: "Timesheet Time Difference",
+                    message: `Late ${event_type.replace("_", " ")} (${tap_time}) differs from submitted time (${reconciliation.existingTime}). Auto-approval paused.`,
+                    action_url: "/app/time-clock",
+                    read: false,
+                });
+                if (notifErr) return NextResponse.json({ error: notifErr.message }, { status: 500 });
+            } else if (reconciliation.outcome === "conflict_approved") {
+                const { error: notifErr } = await (adminDb as any).from("notifications").insert({
+                    user_id: effectiveWorkerId,
+                    type: "late_upload_post_approval",
+                    title: "Late Upload Differs From Approved Time",
+                    message: `Late ${event_type.replace("_", " ")} (${tap_time}) differs from approved time (${reconciliation.existingTime}). You can accept or open a dispute.`,
+                    action_url: "/app/time-clock",
+                    read: false,
+                });
+                if (notifErr) return NextResponse.json({ error: notifErr.message }, { status: 500 });
+            } else {
+                const { data: updated, error: upErr } = await adminDb
+                    .from("time_entries")
+                    .update(updates)
+                    .eq("id", timeEntry.id)
+                    .select()
+                    .single();
+                if (upErr) {
+                    return NextResponse.json({ error: upErr.message }, { status: 500 });
+                }
+                if (updated) timeEntry = updated;
+            }
         }
 
         // Insert immutable event row
