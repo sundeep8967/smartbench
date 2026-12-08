@@ -46,6 +46,14 @@ import { BulkDeleteEmployeesDialog } from "@/components/employees/bulk-delete-em
 import { deleteEmployeeAction, hardPurgeEmployeeAccountAction } from "@/app/app/employees/actions";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/lib/contexts/AuthContext";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 
 interface EmployeeMember {
     id: string;
@@ -219,11 +227,15 @@ export default function EmployeesPage() {
         }
     };
 
-    const handleHardPurge = async (employeeId: string, employeeName: string) => {
-        const confirmed = confirm(
-            `⚠️ PERMANENT PURGE (Super Admin Only)\n\nAre you sure you want to completely delete the account of "${employeeName}"?\n\n- All database records (profile, roles, rates, etc.) will be permanently wiped.\n- Their Google login identity will be removed from Supabase Auth.\n- The email address will be released so they can re-register as a brand-new user for testing.\n\nThis action cannot be undone.`
-        );
-        if (!confirmed) return;
+    const [purgeTarget, setPurgeTarget] = useState<{ id: string; name: string } | null>(null);
+
+    const handleHardPurge = (employeeId: string, employeeName: string) => {
+        setPurgeTarget({ id: employeeId, name: employeeName });
+    };
+
+    const executeHardPurge = async () => {
+        if (!purgeTarget) return;
+        const { id: employeeId, name: employeeName } = purgeTarget;
 
         setPurgingEmployeeId(employeeId);
         try {
@@ -234,6 +246,7 @@ export default function EmployeesPage() {
                 description: `${employeeName}'s account and auth identity have been deleted.`,
                 variant: "success",
             });
+            setPurgeTarget(null);
             mutate("/api/employees");
         } catch (err: any) {
             toast({
@@ -1031,6 +1044,51 @@ export default function EmployeesPage() {
                 </div>,
                 document.body
             )}
+
+            <Dialog open={!!purgeTarget} onOpenChange={(open) => { if (!open && !purgingEmployeeId) setPurgeTarget(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="text-red-600">Permanent Purge (Super Admin Only)</DialogTitle>
+                        <DialogDescription className="space-y-2 pt-2 text-sm text-gray-600">
+                            <p>
+                                Are you sure you want to completely delete the account of{" "}
+                                <span className="font-semibold text-gray-900">&quot;{purgeTarget?.name}&quot;</span>?
+                            </p>
+                            <ul className="list-disc pl-5 space-y-1">
+                                <li>All database records (profile, roles, rates, etc.) will be permanently wiped.</li>
+                                <li>Their Google login identity will be removed from Supabase Auth.</li>
+                                <li>The email address will be released so they can re-register as a brand-new user for testing.</li>
+                            </ul>
+                            <p className="font-semibold text-red-600">This action cannot be undone.</p>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setPurgeTarget(null)}
+                            disabled={!!purgingEmployeeId}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={executeHardPurge}
+                            disabled={!!purgingEmployeeId}
+                        >
+                            {purgingEmployeeId ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Purging...
+                                </>
+                            ) : (
+                                "Permanently Purge Account"
+                            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
