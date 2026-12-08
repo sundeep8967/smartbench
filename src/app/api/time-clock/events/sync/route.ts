@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
         // Fetch booking for company_id and worker_id
         const { data: booking } = await adminDb
             .from("bookings")
-            .select("id, worker_id, borrower_company_id, project_id")
+            .select("id, worker_id, borrower_company_id, lender_company_id, project_id")
             .eq("id", booking_id)
             .maybeSingle();
 
@@ -112,6 +112,27 @@ export async function POST(request: NextRequest) {
                 { error: "Booking not found" },
                 { status: 404 }
             );
+        }
+
+        if (booking.worker_id !== user.id) {
+            const { data: memberships } = await adminDb
+                .from("company_members")
+                .select("company_id, roles")
+                .eq("user_id", user.id)
+                .eq("status", "Active");
+            const ALLOWED_PROXY_ROLES = new Set(["supervisor", "manager", "admin", "superadmin"]);
+            const isAuthorizedProxy = (memberships || []).some(
+                (m: any) =>
+                    (m.company_id === booking.borrower_company_id || m.company_id === booking.lender_company_id) &&
+                    Array.isArray(m.roles) &&
+                    m.roles.some((r: string) => ALLOWED_PROXY_ROLES.has(r.toLowerCase()))
+            );
+            if (!isAuthorizedProxy) {
+                return NextResponse.json(
+                    { error: "Forbidden: not authorized for this booking" },
+                    { status: 403 }
+                );
+            }
         }
 
         const effectiveWorkerId = worker_id || booking.worker_id;

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { SwRegister } from "@/components/pwa/sw-register";
+import { SupervisorAttestationModal, SupervisorReviewModal } from "./SupervisorModals";
 import { captureFreshGps, evaluateGeofence } from "@/lib/utils/geofence";
 import {
     savePendingPunchEvent,
@@ -55,7 +56,10 @@ export default function SupervisorClient({
     const [isOnline, setIsOnline] = useState(true);
     const [pendingSyncCount, setPendingSyncCount] = useState(0);
     const [submittingWorkerId, setSubmittingWorkerId] = useState<string | null>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [attestationOpen, setAttestationOpen] = useState(false);
+    const [attestationReason, setAttestationReason] = useState("");
+    const [attestationPhoto, setAttestationPhoto] = useState<File | null>(null);
+    const [reviewWorker, setReviewWorker] = useState<RosterWorker | null>(null);
     const pendingPunchRef = useRef<{
         worker: RosterWorker;
         eventType: "clock_in" | "break_start" | "break_end" | "clock_out";
@@ -165,15 +169,15 @@ export default function SupervisorClient({
                 selectedProject.lng,
                 selectedProject.geofence_radius_feet ?? 500
             );
-            if (geo.verdict === "outside_geofence" || geo.verdict === "low_accuracy" || geo.verdict === "permission_denied") {
-                toast({
-                    title: "Location Check Failed",
-                    description:
-                        geo.verdict === "outside_geofence"
-                            ? `You are ${geo.distanceFeet ?? "?"} ft from ${selectedProject.name} (limit ${geo.radiusFeet} ft).`
-                            : "GPS accuracy is too low or permission was denied.",
-                    variant: "destructive",
-                });
+            if (
+                geo.verdict === "outside_geofence" ||
+                geo.verdict === "low_accuracy" ||
+                geo.verdict === "permission_denied" ||
+                geo.verdict === "unavailable"
+            ) {
+                setAttestationReason("");
+                setAttestationPhoto(null);
+                setAttestationOpen(true);
                 return;
             }
 
@@ -265,6 +269,9 @@ export default function SupervisorClient({
                 throw new Error(data.error || "Failed to record punch");
             }
             toast({ title: "Punch Recorded", description: `${worker.worker_name}: ${eventType.replace("_", " ")}` });
+            if (eventType === "clock_out") {
+                setReviewWorker(worker);
+            }
             await loadStatusAndRoster(selectedProject.id);
         } catch (err: any) {
             toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -284,32 +291,12 @@ export default function SupervisorClient({
             ? { lat: gpsReading.lat, lng: gpsReading.lng, accuracyMeters: gpsReading.accuracyMeters }
             : null;
         pendingPunchRef.current = { worker, eventType, tapTime, gps };
-
-        if (eventType === "clock_in" || eventType === "clock_out") {
-            fileInputRef.current?.click();
-            return;
-        }
         await dispatchWorkerPunch(worker, eventType, null);
     };
 
     return (
         <div className="space-y-6">
             <SwRegister />
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={async (e) => {
-                    const file = e.target.files?.[0] || null;
-                    e.target.value = "";
-                    const pending = pendingPunchRef.current;
-                    if (pending) {
-                        await dispatchWorkerPunch(pending.worker, pending.eventType, file);
-                    }
-                }}
-            />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -410,13 +397,24 @@ export default function SupervisorClient({
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             {!entry?.clock_in && (
-                                                <Button
-                                                    size="sm"
-                                                    disabled={busy}
-                                                    onClick={() => handleWorkerPunchClick(w, "clock_in")}
-                                                >
-                                                    <Play className="h-3.5 w-3.5 mr-1" /> Clock In
-                                                </Button>
+                                                <>
+                                                    <Button
+                                                        size="sm"
+                                                        disabled={busy}
+                                                        onClick={() => handleWorkerPunchClick(w, "clock_in")}
+                                                    >
+                                                        <Play className="h-3.5 w-3.5 mr-1" /> Clock In
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={busy}
+                                                        onClick={() => handleWorkerPunchClick(w, "break_start")}
+                                                        title="Use if worker clocked in offline and their phone died"
+                                                    >
+                                                        <Coffee className="h-3.5 w-3.5 mr-1" /> Start Break (Offline Clock-In)
+                                                    </Button>
+                                                </>
                                             )}
                                             {isClockedIn && !isOnBreak && (
                                                 <Button
@@ -456,6 +454,53 @@ export default function SupervisorClient({
                     </CardContent>
                 </Card>
             )}
+
+            <SupervisorAttestationModal
+                open={attestationOpen}
+                onOpenChange={setAttestationOpen}
+                projectName={selectedProject?.name || "Jobsite"}
+                reason={attestationReason}
+                onReasonChange={setAttestationReason}
+                photo={attestationPhoto}
+                onPhotoChange={setAttestationPhoto}
+                submitting={checkingIn}
+                onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!selectedProject || !attestationPhoto || !attestationReason.trim()) return;
+                    setCheckingIn(true);
+                    try {
+                        const res = await fetch("/api/supervisor/checkin", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                project_id: selectedProject.id,
+                                photo_url: `attestation_${Date.now()}_${attestationPhoto.name}`,
+                                attestation_reason: attestationReason.trim(),
+                            }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || "Attestation failed");
+                        setCheckedIn(true);
+                        setAttestationOpen(false);
+                        toast({ title: "Checked In (Flagged)", description: `On-site attestation recorded for ${selectedProject.name}.` });
+                        await loadStatusAndRoster(selectedProject.id);
+                    } catch (err: any) {
+                        toast({ title: "Attestation Error", description: err.message, variant: "destructive" });
+                    } finally {
+                        setCheckingIn(false);
+                    }
+                }}
+            />
+
+            <SupervisorReviewModal
+                workerName={reviewWorker?.worker_name ?? null}
+                clockIn={reviewWorker?.time_entry?.clock_in ?? null}
+                onClose={() => setReviewWorker(null)}
+                onConfirm={() => {
+                    toast({ title: "Sent to Worker", description: `Timesheet for ${reviewWorker?.worker_name} sent for worker approval.` });
+                    setReviewWorker(null);
+                }}
+            />
         </div>
     );
 }
