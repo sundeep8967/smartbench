@@ -68,6 +68,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
         timezone: project.timezone || "America/Chicago",
         daily_start_time: project.daily_start_time || "06:00",
         meeting_instructions: project.meeting_instructions || "",
+        geofence_radius_feet: Number((project as any).geofence_radius_feet) || 500,
     });
 
     const handleChange = (field: string, value: any) => {
@@ -106,6 +107,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                 timezone: project.timezone || "America/Chicago",
                 daily_start_time: project.daily_start_time || "06:00",
                 meeting_instructions: project.meeting_instructions || "",
+                geofence_radius_feet: Number((project as any).geofence_radius_feet) || 500,
             });
         }
         setOpen(isOpen);
@@ -262,6 +264,7 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                             <LocationPickerMap
                                 lat={formData.lat}
                                 lng={formData.lng}
+                                geofenceRadiusFeet={formData.geofence_radius_feet}
                                 onChange={(lat, lng, address, components) => {
                                     setIsPinMoved(true);
                                     setIsPinConfirmed(false);
@@ -277,6 +280,29 @@ export function EditProjectDialog({ project, trigger }: { project: Project, trig
                                     }))
                                 }}
                             />
+                            <div className="pt-2 space-y-1.5">
+                                <div className="flex items-center justify-between text-xs">
+                                    <Label className="font-semibold text-gray-700">Jobsite Geofence Radius</Label>
+                                    <span className="font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                                        {formData.geofence_radius_feet} ft
+                                    </span>
+                                </div>
+                                <SliderPrimitive.Root
+                                    min={100}
+                                    max={5280}
+                                    step={50}
+                                    value={[formData.geofence_radius_feet]}
+                                    onValueChange={(vals) => {
+                                        if (vals.length > 0) handleChange("geofence_radius_feet", vals[0]);
+                                    }}
+                                    className="relative flex w-full touch-none select-none items-center h-5 cursor-pointer"
+                                >
+                                    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-gray-200">
+                                        <SliderPrimitive.Range className="absolute h-full rounded-full bg-primary" />
+                                    </SliderPrimitive.Track>
+                                    <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border-2 border-primary bg-white shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+                                </SliderPrimitive.Root>
+                            </div>
                         </div>
                     )}
 

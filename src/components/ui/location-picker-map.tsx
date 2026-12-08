@@ -1,6 +1,6 @@
 "use client";
 
-import { useJsApiLoader, GoogleMap, Marker } from "@react-google-maps/api";
+import { useJsApiLoader, GoogleMap, Marker, Circle } from "@react-google-maps/api";
 import { useCallback, useRef, useState, useEffect } from "react";
 import { AddressComponents } from "./address-input";
 
@@ -15,10 +15,11 @@ const libraries: ("places")[] = ["places"];
 interface LocationPickerMapProps {
     lat: number;
     lng: number;
+    geofenceRadiusFeet?: number;
     onChange: (lat: number, lng: number, address?: string, components?: AddressComponents) => void;
 }
 
-export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps) {
+export function LocationPickerMap({ lat, lng, geofenceRadiusFeet, onChange }: LocationPickerMapProps) {
     const { isLoaded, loadError } = useJsApiLoader({
         id: 'google-map-script',
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
@@ -123,6 +124,20 @@ export function LocationPickerMap({ lat, lng, onChange }: LocationPickerMapProps
                         onDragEnd={onDragEnd}
                         title="Drag to adjust exact location"
                     />
+                    {typeof geofenceRadiusFeet === "number" && geofenceRadiusFeet > 0 && (
+                        <Circle
+                            center={localCenter}
+                            radius={geofenceRadiusFeet * 0.3048}
+                            options={{
+                                fillColor: "#1e3a8a",
+                                fillOpacity: 0.14,
+                                strokeColor: "#1e3a8a",
+                                strokeOpacity: 0.8,
+                                strokeWeight: 2,
+                                clickable: false,
+                            }}
+                        />
+                    )}
                 </GoogleMap>
             </div>
             <div className="text-sm font-medium text-text-tertiary text-center">
