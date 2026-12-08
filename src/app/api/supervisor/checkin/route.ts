@@ -1,117 +1,141 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { getTenantContext } from "@/lib/auth/get-tenant-context";
-import { getSupervisorAgreementTypes } from "@/lib/utils/supervisor-agreements";
+import { evaluateGeofence, type GpsReading } from "@/lib/utils/geofence";
 
-export const dynamic = 'force-dynamic';
+const ALLOWED_ROLES = new Set(["supervisor", "manager", "admin", "superadmin"]);
 
-/**
- * POST /api/supervisor/checkin
- *
- * Confirms supervisor presence on the project today.
- * Records agreement in user_agreements table (legal audit trail)
- * and verifies supervisor role.
- */
-export async function POST(request: NextRequest) {
+export async function GET(req: NextRequest) {
     try {
         const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
-
         if (!user) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const member = await getTenantContext(supabase, user.id);
-        if (!member) {
-            return NextResponse.json({ error: "No active company" }, { status: 403 });
+        const projectId = req.nextUrl.searchParams.get("project_id");
+        const admin = await createAdminClient();
+
+        const todayStr = new Date().toISOString().split("T")[0];
+        const agreementType = `Supervisor_Jobsite_Checkin_${todayStr}`;
+
+        let query = (admin as any)
+            .from("user_agreements")
+            .select("id, project_id, gps_coords, gps_accuracy_m, gps_status, photo_url, timestamp")
+            .eq("user_id", user.id)
+            .eq("agreement_type", agreementType)
+            .order("timestamp", { ascending: false })
+            .limit(1);
+
+        if (projectId) {
+            query = query.eq("project_id", projectId);
         }
 
-        const memberRoles: string[] = Array.isArray((member as any).roles) ? (member as any).roles : [];
-        const rolesLower = memberRoles.map(r => r.toLowerCase());
-        const allowedRoles = ['superadmin', 'admin', 'manager', 'supervisor'];
-        if (!rolesLower.some(r => allowedRoles.includes(r))) {
-            return NextResponse.json({ error: "Only supervisors or admins can check into a project" }, { status: 403 });
-        }
-
-        const body = await request.json().catch(() => ({}));
-        const { booking_id, project_id } = body;
-
-        const adminSupabase = await createAdminClient();
-        const { primaryDateStr, primaryCheckinType } = getSupervisorAgreementTypes();
-
-        const ipAddress = request.headers.get("x-forwarded-for") || "unknown";
-        const userAgent = request.headers.get("user-agent") || "unknown";
-
-        // Insert into user_agreements as forensic presence record
-        const { data, error } = await adminSupabase.from('user_agreements').insert({
-            user_id: user.id,
-            company_id: member.company_id,
-            booking_id: booking_id || null,
-            agreement_type: primaryCheckinType,
-            signer_role: 'SUPERVISOR_ON_SITE',
-            ip_address: ipAddress,
-            user_agent: userAgent,
-            signature_hash: Buffer.from(`${user.id}:${primaryDateStr}:SUPERVISOR_ON_SITE:${Date.now()}`).toString('base64'),
-        }).select().single();
-
+        const { data, error } = await query;
         if (error) {
             return NextResponse.json({ error: error.message }, { status: 500 });
         }
 
-        return NextResponse.json({
-            success: true,
-            checked_in_at: new Date().toISOString(),
-            record_id: data.id,
-        });
+        const checkin = data?.[0] ?? null;
+        return NextResponse.json({ checked_in: Boolean(checkin), checkin });
     } catch (err: any) {
-        console.error("Supervisor checkin error:", err);
         return NextResponse.json({ error: err.message || "Internal error" }, { status: 500 });
     }
 }
 
-/**
- * GET /api/supervisor/checkin
- * Checks if the current supervisor is checked in on-site today.
- */
-export async function GET(request: NextRequest) {
+export async function POST(req: NextRequest) {
     try {
         const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
-
         if (!user) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const adminSupabase = await createAdminClient();
-        const { allCheckinTypes, allCheckoutTypes } = getSupervisorAgreementTypes();
+        const admin = await createAdminClient();
+        const { data: memberships } = await admin
+            .from("company_members")
+            .select("company_id, roles")
+            .eq("user_id", user.id)
+            .eq("status", "Active");
 
-        const [checkinRes, checkoutRes] = await Promise.all([
-            adminSupabase
-                .from('user_agreements')
-                .select('id, timestamp')
-                .eq('user_id', user.id)
-                .in('agreement_type', allCheckinTypes)
-                .order('timestamp', { ascending: false })
-                .limit(1)
-                .maybeSingle(),
-            adminSupabase
-                .from('user_agreements')
-                .select('id, timestamp')
-                .eq('user_id', user.id)
-                .in('agreement_type', allCheckoutTypes)
-                .order('timestamp', { ascending: false })
-                .limit(1)
-                .maybeSingle(),
-        ]);
+        const authorizedCompanyIds = (memberships || [])
+            .filter((m: any) => Array.isArray(m.roles) && m.roles.some((r: string) => ALLOWED_ROLES.has(r.toLowerCase())))
+            .map((m: any) => m.company_id);
 
-        const hasCheckin = !!checkinRes.data;
-        const isCheckedOut = hasCheckin && !!checkoutRes.data && !!checkinRes.data && new Date(checkoutRes.data.timestamp).getTime() >= new Date(checkinRes.data.timestamp).getTime();
+        if (authorizedCompanyIds.length === 0) {
+            return NextResponse.json({ error: "Forbidden: supervisor role required" }, { status: 403 });
+        }
 
-        return NextResponse.json({
-            checked_in: hasCheckin && !isCheckedOut,
-            checked_in_at: checkinRes.data?.timestamp || null,
-            checked_out_at: checkoutRes.data?.timestamp || null,
-        });
+        const body = await req.json();
+        const { project_id, gps_lat, gps_lng, gps_accuracy_m, photo_url } = body || {};
+        if (!project_id) {
+            return NextResponse.json({ error: "project_id is required" }, { status: 400 });
+        }
+
+        const { data: project, error: projErr } = await (admin
+            .from("projects") as any)
+            .select("id, name, company_id, lat, lng, geofence_radius_feet")
+            .eq("id", project_id)
+            .single();
+
+        if (projErr || !project) {
+            return NextResponse.json({ error: "Project not found" }, { status: 404 });
+        }
+        if (!authorizedCompanyIds.includes(project.company_id)) {
+            return NextResponse.json({ error: "Forbidden: project not in your company" }, { status: 403 });
+        }
+
+        const reading: GpsReading =
+            gps_lat != null && gps_lng != null
+                ? {
+                      status: "ok",
+                      lat: Number(gps_lat),
+                      lng: Number(gps_lng),
+                      accuracyMeters: gps_accuracy_m != null ? Number(gps_accuracy_m) : undefined,
+                      capturedAt: new Date().toISOString(),
+                  }
+                : { status: "unavailable", capturedAt: new Date().toISOString() };
+
+        const geo = evaluateGeofence(
+            reading,
+            project.lat ?? null,
+            project.lng ?? null,
+            project.geofence_radius_feet ?? 500
+        );
+
+        if (geo.verdict === "outside_geofence" || geo.verdict === "low_accuracy" || geo.verdict === "permission_denied") {
+            return NextResponse.json(
+                {
+                    error:
+                        geo.verdict === "outside_geofence"
+                            ? `You are ${geo.distanceFeet ?? "?"} ft from ${project.name} (limit ${geo.radiusFeet} ft).`
+                            : `GPS accuracy is too low (${geo.accuracyFeet ?? "?"} ft). Move to an open area and retry.`,
+                    geofence: geo,
+                },
+                { status: 400 }
+            );
+        }
+
+        const todayStr = new Date().toISOString().split("T")[0];
+        const { data: inserted, error: insertErr } = await (admin as any)
+            .from("user_agreements")
+            .insert({
+                user_id: user.id,
+                agreement_type: `Supervisor_Jobsite_Checkin_${todayStr}`,
+                project_id: project.id,
+                gps_coords: gps_lat != null && gps_lng != null ? { lat: Number(gps_lat), lng: Number(gps_lng) } : null,
+                gps_accuracy_m: gps_accuracy_m ?? null,
+                gps_status: geo.verdict,
+                photo_url: photo_url ?? null,
+                timestamp: new Date().toISOString(),
+            })
+            .select("id, project_id, gps_status, timestamp")
+            .single();
+
+        if (insertErr) {
+            return NextResponse.json({ error: insertErr.message }, { status: 500 });
+        }
+
+        return NextResponse.json({ success: true, checkin: inserted, geofence: geo });
     } catch (err: any) {
         return NextResponse.json({ error: err.message || "Internal error" }, { status: 500 });
     }

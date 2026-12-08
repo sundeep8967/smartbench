@@ -4,6 +4,15 @@ import { useState, useOptimistic, useEffect, useMemo, startTransition, useRef } 
 import { createPortal } from "react-dom";
 import { timeClockAction, reportSickAction } from "./actions";
 import { savePendingAction, getPendingActions, removePendingAction } from "@/lib/offline-sync";
+import { SwRegister } from "@/components/pwa/sw-register";
+import { captureFreshGps, evaluateGeofence, type GeofenceVerdict } from "@/lib/utils/geofence";
+import {
+    cacheTimeClockContext,
+    savePendingPunchEvent,
+    listPendingPunchEvents,
+    removePendingPunchEvent,
+    compressImageToBlob,
+} from "@/lib/offline/time-clock-db";
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -662,17 +671,90 @@ export default function TimeClockClient({
         }
     };
 
-    // Offline Sync
+    // Offline Sync & Geofence / Exception State
     const [isOnline, setIsOnline] = useState(true);
+    const [pendingSyncCount, setPendingSyncCount] = useState(0);
+    const [geofenceBlockedInfo, setGeofenceBlockedInfo] = useState<{
+        status: GeofenceVerdict;
+        message: string;
+        distanceFeet: number | null;
+        radiusFeet: number;
+    } | null>(null);
+    const [clockOutExceptionOpen, setClockOutExceptionOpen] = useState(false);
+    const [clockOutExceptionType, setClockOutExceptionType] = useState<"forgot_to_clock_out" | "other">("forgot_to_clock_out");
+    const [clockOutExceptionEndTime, setClockOutExceptionEndTime] = useState("");
+    const [clockOutExceptionReason, setClockOutExceptionReason] = useState("");
+    const [clockOutExceptionSubmitting, setClockOutExceptionSubmitting] = useState(false);
+    const preCapturedGpsRef = useRef<GpsCoords | null>(null);
+    const tapCapturedAtRef = useRef<string | null>(null);
     const isSyncingRef = useRef(false);
 
     useEffect(() => {
+        if (!effectiveProjectId || !navigator.onLine) return;
+        cacheTimeClockContext({
+            key: `worker:${activeBooking?.worker_id || "current"}`,
+            booking: activeBooking ?? null,
+            breakPolicy: DEFAULT_POLICY,
+            activeShift: initialActiveShift ?? null,
+            todayTimeEntry: todayTimeEntry ?? null,
+            cachedAt: new Date().toISOString(),
+        }).catch(() => {});
+    }, [effectiveProjectId, activeBooking, initialActiveShift, todayTimeEntry]);
+
+    useEffect(() => {
         setIsOnline(navigator.onLine);
+
+        const refreshPendingCount = async () => {
+            try {
+                const evs = await listPendingPunchEvents();
+                setPendingSyncCount(evs.length);
+            } catch {
+                // ignore
+            }
+        };
+        refreshPendingCount();
 
         const syncQueue = async () => {
             if (isSyncingRef.current) return;
             isSyncingRef.current = true;
             try {
+                // 1. Sync new offline punch events (with compressed photo blobs)
+                const punchEvents = await listPendingPunchEvents();
+                for (const ev of punchEvents) {
+                    try {
+                        const fd = new FormData();
+                        fd.append("payload", JSON.stringify({
+                            client_event_id: ev.client_event_id,
+                            event_type: ev.event_type,
+                            booking_id: ev.booking_id,
+                            project_id: ev.project_id,
+                            time_entry_id: ev.time_entry_id,
+                            worker_id: ev.worker_id,
+                            actor_user_id: ev.actor_user_id,
+                            actor_role: ev.actor_role,
+                            device_source: ev.device_source,
+                            tap_time: ev.tap_time,
+                            edited_time: ev.edited_time,
+                            gps_coords: ev.gps_coords,
+                            gps_accuracy_m: ev.gps_accuracy_m,
+                            gps_status: ev.gps_status,
+                            exception_type: ev.exception_type,
+                            exception_reason: ev.exception_reason,
+                        }));
+                        if (ev.photo_blob) {
+                            fd.append("photo", ev.photo_blob, `${ev.client_event_id}.jpg`);
+                        }
+                        const res = await fetch("/api/time-clock/events/sync", { method: "POST", body: fd });
+                        if (res.ok) {
+                            await removePendingPunchEvent(ev.client_event_id);
+                        }
+                    } catch (e) {
+                        console.error("Offline punch sync error", e);
+                    }
+                }
+                await refreshPendingCount();
+
+                // 2. Legacy pending actions queue
                 const actions = await getPendingActions();
                 if (actions.length === 0) return;
                 toast({ title: "Syncing", description: `Syncing ${actions.length} offline punches...` });
@@ -1497,19 +1579,32 @@ export default function TimeClockClient({
         if (!draftPayload) return;
 
         pendingClockOutDraftRef.current = draftPayload;
+        tapCapturedAtRef.current = new Date().toISOString();
+        setPhotoCaptureMode("clock_out");
 
-        if (!navigator.onLine) {
-            setDraftSubmitting(true);
-            try {
-                await handleAction("clock_out", undefined, draftPayload);
-                setIsDraftModeOpen(false);
-            } catch (err: any) {
-                toast({ title: "Error", description: err.message, variant: "destructive" });
-            } finally {
-                setDraftSubmitting(false);
-            }
+        setGpsStatus("capturing");
+        const gpsReading = await captureFreshGps();
+        setGpsStatus(gpsReading.lat != null ? "captured" : "denied");
+        const projAny = activeBooking?.project as any;
+        const radiusFeet = projAny?.geofence_radius_feet ?? 500;
+        const geo = evaluateGeofence(
+            gpsReading,
+            projAny?.lat ?? null,
+            projAny?.lng ?? null,
+            radiusFeet
+        );
+
+        if (geo.verdict === "outside_geofence" || geo.verdict === "low_accuracy" || geo.verdict === "permission_denied") {
+            setClockOutExceptionType("forgot_to_clock_out");
+            setClockOutExceptionEndTime(toHHMMInput(draftPayload.clock_out || new Date().toISOString()));
+            setClockOutExceptionReason("");
+            setClockOutExceptionOpen(true);
             return;
         }
+
+        preCapturedGpsRef.current = gpsReading.lat != null && gpsReading.lng != null
+            ? { lat: gpsReading.lat, lng: gpsReading.lng, accuracy: gpsReading.accuracyMeters ?? 0 }
+            : null;
 
         setPhotoCaptureMode("clock_out");
         (clockOutFileInputRef.current || fileInputRef.current)?.click();
@@ -1596,7 +1691,7 @@ export default function TimeClockClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday, recentShifts, earlyStartRequested, activeBooking?.id]);
 
-    const handleClockInClick = () => {
+    const handleClockInClick = async () => {
         if (!effectiveProjectId) {
             toast({
                 title: "No Active Booking",
@@ -1605,6 +1700,38 @@ export default function TimeClockClient({
             });
             return;
         }
+        tapCapturedAtRef.current = new Date().toISOString();
+        setPhotoCaptureMode("clock_in");
+        setGpsStatus("capturing");
+        const gpsReading = await captureFreshGps();
+        setGpsStatus(gpsReading.lat != null ? "captured" : "denied");
+        const projAny = activeBooking?.project as any;
+        const radiusFeet = projAny?.geofence_radius_feet ?? 500;
+        const geo = evaluateGeofence(
+            gpsReading,
+            projAny?.lat ?? null,
+            projAny?.lng ?? null,
+            radiusFeet
+        );
+
+        if (geo.verdict === "outside_geofence" || geo.verdict === "low_accuracy" || geo.verdict === "permission_denied") {
+            const msg = geo.verdict === "outside_geofence"
+                ? `You are ${geo.distanceFeet ?? "?"} ft from the jobsite (limit ${geo.radiusFeet} ft).`
+                : geo.verdict === "low_accuracy"
+                ? `GPS accuracy is too low (${geo.accuracyFeet ?? "?"} ft). Move to an open area and retry.`
+                : "Location permission is required to clock in.";
+            setGeofenceBlockedInfo({
+                status: geo.verdict,
+                message: msg,
+                distanceFeet: geo.distanceFeet,
+                radiusFeet: geo.radiusFeet,
+            });
+            return;
+        }
+
+        preCapturedGpsRef.current = gpsReading.lat != null && gpsReading.lng != null
+            ? { lat: gpsReading.lat, lng: gpsReading.lng, accuracy: gpsReading.accuracyMeters ?? 0 }
+            : null;
         setPhotoCaptureMode("clock_in");
         fileInputRef.current?.click();
     };
@@ -1663,6 +1790,41 @@ export default function TimeClockClient({
         if (!file) return;
         setUploadingPhoto(true);
         try {
+            if (!navigator.onLine && (photoCaptureMode === "clock_in" || photoCaptureMode === "clock_out")) {
+                const compressedBlob = await compressImageToBlob(file);
+                const clientEventId = typeof crypto !== "undefined" && crypto.randomUUID
+                    ? crypto.randomUUID()
+                    : `evt_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+                const gps = preCapturedGpsRef.current;
+                await savePendingPunchEvent({
+                    client_event_id: clientEventId,
+                    booking_id: activeBooking?.id ?? "",
+                    time_entry_id: optimisticActiveShift?.id ?? null,
+                    worker_id: activeBooking?.worker_id ?? "",
+                    project_id: effectiveProjectId,
+                    actor_user_id: activeBooking?.worker_id ?? "",
+                    actor_role: "worker",
+                    device_source: "worker_pwa",
+                    event_type: photoCaptureMode,
+                    tap_time: tapCapturedAtRef.current || new Date().toISOString(),
+                    gps_coords: gps ? { lat: gps.lat, lng: gps.lng } : null,
+                    gps_accuracy_m: gps?.accuracy ?? null,
+                    gps_status: "inside",
+                    photo_blob: compressedBlob,
+                    created_at: new Date().toISOString(),
+                });
+                setPendingSyncCount((c) => c + 1);
+                if (photoCaptureMode === "clock_out") {
+                    pendingClockOutDraftRef.current = null;
+                    setIsDraftModeOpen(false);
+                }
+                toast({
+                    title: "Saved on this phone",
+                    description: "Waiting to sync when connection returns.",
+                });
+                return;
+            }
+
             const supabase = createClient();
             const filename = `${photoCaptureMode}_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
             const { data, error } = await supabase.storage.from("project_photos").upload(filename, file);
@@ -1702,14 +1864,20 @@ export default function TimeClockClient({
                 setDraftSubmitting(true);
                 try {
                     const pendingDraft = pendingClockOutDraftRef.current || undefined;
-                    await handleAction("clock_out", urlData.publicUrl, pendingDraft);
+                    await handleAction("clock_out", urlData.publicUrl, pendingDraft, {
+                        preCapturedGps: preCapturedGpsRef.current,
+                        skipGpsCapture: Boolean(preCapturedGpsRef.current),
+                    });
                     pendingClockOutDraftRef.current = null;
                     setIsDraftModeOpen(false);
                 } finally {
                     setDraftSubmitting(false);
                 }
             } else {
-                await handleAction("clock_in", urlData.publicUrl);
+                await handleAction("clock_in", urlData.publicUrl, undefined, {
+                    preCapturedGps: preCapturedGpsRef.current,
+                    skipGpsCapture: Boolean(preCapturedGpsRef.current),
+                });
             }
         } catch (err: any) {
             toast({ title: "Photo Verification Failed", description: err.message, variant: "destructive" });
@@ -1717,6 +1885,70 @@ export default function TimeClockClient({
             setUploadingPhoto(false);
             if (fileInputRef.current) fileInputRef.current.value = "";
             if (clockOutFileInputRef.current) clockOutFileInputRef.current.value = "";
+        }
+    };
+
+    const handleClockOutExceptionSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!clockOutExceptionReason.trim()) {
+            toast({ title: "Reason Required", description: "Please explain why you are clocking out away from the jobsite.", variant: "destructive" });
+            return;
+        }
+        if (clockOutExceptionType === "forgot_to_clock_out" && !clockOutExceptionEndTime) {
+            toast({ title: "End Time Required", description: "Please enter the time you actually finished work.", variant: "destructive" });
+            return;
+        }
+        setClockOutExceptionSubmitting(true);
+        try {
+            const baseDraft = pendingClockOutDraftRef.current || {};
+            let requestedEndIso = new Date().toISOString();
+            if (clockOutExceptionType === "forgot_to_clock_out" && clockOutExceptionEndTime) {
+                const [hh, mm] = clockOutExceptionEndTime.split(":").map(Number);
+                const d = new Date();
+                d.setHours(hh, mm, 0, 0);
+                requestedEndIso = d.toISOString();
+            }
+            const exceptionNote = `[Clock-Out Exception: ${clockOutExceptionType === "forgot_to_clock_out" ? "Forgot to Clock Out" : "Other"}] ${clockOutExceptionReason.trim()}`;
+            const mergedNotes = [baseDraft.notes, exceptionNote].filter(Boolean).join("\n");
+            const draftPayload = {
+                ...baseDraft,
+                clock_out: requestedEndIso,
+                notes: mergedNotes,
+            };
+
+            if (!navigator.onLine) {
+                const clientEventId = typeof crypto !== "undefined" && crypto.randomUUID
+                    ? crypto.randomUUID()
+                    : `evt_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+                await savePendingPunchEvent({
+                    client_event_id: clientEventId,
+                    booking_id: activeBooking?.id ?? "",
+                    time_entry_id: optimisticActiveShift?.id ?? null,
+                    worker_id: activeBooking?.worker_id ?? "",
+                    project_id: effectiveProjectId,
+                    actor_user_id: activeBooking?.worker_id ?? "",
+                    actor_role: "worker",
+                    device_source: "worker_pwa",
+                    event_type: "clock_out",
+                    tap_time: tapCapturedAtRef.current || new Date().toISOString(),
+                    edited_time: requestedEndIso,
+                    gps_status: "outside_geofence",
+                    exception_type: clockOutExceptionType === "forgot_to_clock_out" ? "Forgot to Clock Out" : "Other",
+                    exception_reason: clockOutExceptionReason.trim(),
+                    created_at: new Date().toISOString(),
+                });
+                setPendingSyncCount((c) => c + 1);
+                toast({ title: "Saved on this phone", description: "Clock-out exception queued to sync." });
+            } else {
+                await handleAction("clock_out", undefined, draftPayload, { skipGpsCapture: true });
+            }
+            pendingClockOutDraftRef.current = null;
+            setClockOutExceptionOpen(false);
+            setIsDraftModeOpen(false);
+        } catch (err: any) {
+            toast({ title: "Error", description: err.message, variant: "destructive" });
+        } finally {
+            setClockOutExceptionSubmitting(false);
         }
     };
 
@@ -1759,9 +1991,15 @@ export default function TimeClockClient({
                             <MapPinOff size={12} className="mr-1.5" /> No GPS
                         </span>
                     )}
+                    <SwRegister />
                     {!isOnline && (
                         <span className="flex items-center text-xs text-red-600 font-bold bg-red-50 px-3 py-1.5 rounded-full border border-red-200 shadow-sm animate-pulse">
                             Offline Mode
+                        </span>
+                    )}
+                    {pendingSyncCount > 0 && (
+                        <span className="flex items-center text-xs text-amber-700 font-semibold bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200 shadow-sm">
+                            Saved on this phone · Waiting to sync ({pendingSyncCount})
                         </span>
                     )}
                     {activeBooking && !isCancelledShiftExpired ? (
@@ -2789,6 +3027,108 @@ export default function TimeClockClient({
                     isAdminOrManager={false}
                 />
             )}
+
+            {/* Geofence Blocked Modal (Clock In) */}
+            <Dialog open={Boolean(geofenceBlockedInfo)} onOpenChange={(open) => { if (!open) setGeofenceBlockedInfo(null); }}>
+                <DialogContent className="sm:max-w-[440px]">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-amber-700">
+                            <MapPinOff className="h-5 w-5" />
+                            Location Check Required
+                        </DialogTitle>
+                        <DialogDescription>
+                            {geofenceBlockedInfo?.message || "You must be within the jobsite geofence to clock in."}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                        <p className="font-semibold">Need help clocking in?</p>
+                        <p>Move closer to the jobsite pin and tap <strong>Retry GPS</strong>, or <strong>see your checked-in supervisor</strong> on site to clock you in on their device.</p>
+                    </div>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setGeofenceBlockedInfo(null)}>
+                            Close
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                setGeofenceBlockedInfo(null);
+                                handleClockInClick();
+                            }}
+                        >
+                            Retry GPS
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Clock-Out Exception Modal (Outside Geofence / Unverified GPS) */}
+            <Dialog open={clockOutExceptionOpen} onOpenChange={setClockOutExceptionOpen}>
+                <DialogContent className="sm:max-w-[460px]">
+                    <DialogHeader>
+                        <DialogTitle>Clock-Out Exception</DialogTitle>
+                        <DialogDescription>
+                            You appear to be outside the jobsite geofence (or GPS could not be verified). No photo is needed — please select a reason to submit your clock-out.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleClockOutExceptionSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label>Exception Type</Label>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                    type="button"
+                                    variant={clockOutExceptionType === "forgot_to_clock_out" ? "default" : "outline"}
+                                    onClick={() => setClockOutExceptionType("forgot_to_clock_out")}
+                                    className="w-full"
+                                >
+                                    Forgot to Clock Out
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant={clockOutExceptionType === "other" ? "default" : "outline"}
+                                    onClick={() => setClockOutExceptionType("other")}
+                                    className="w-full"
+                                >
+                                    Other
+                                </Button>
+                            </div>
+                        </div>
+
+                        {clockOutExceptionType === "forgot_to_clock_out" && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="exception-end-time">Actual End Time</Label>
+                                <Input
+                                    id="exception-end-time"
+                                    type="time"
+                                    value={clockOutExceptionEndTime}
+                                    onChange={(e) => setClockOutExceptionEndTime(e.target.value)}
+                                    required
+                                />
+                            </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="exception-reason">Reason (Required)</Label>
+                            <textarea
+                                id="exception-reason"
+                                value={clockOutExceptionReason}
+                                onChange={(e) => setClockOutExceptionReason(e.target.value)}
+                                placeholder="Explain why you are clocking out away from the jobsite..."
+                                rows={3}
+                                required
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            />
+                        </div>
+
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setClockOutExceptionOpen(false)}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={clockOutExceptionSubmitting}>
+                                {clockOutExceptionSubmitting ? "Submitting..." : "Submit Clock-Out"}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

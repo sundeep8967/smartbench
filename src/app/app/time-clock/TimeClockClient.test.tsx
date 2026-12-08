@@ -38,6 +38,30 @@ vi.mock('@/lib/offline-sync', () => ({
     isOnline: vi.fn().mockReturnValue(true),
 }));
 
+vi.mock('@/lib/utils/geofence', () => ({
+    captureFreshGps: vi.fn().mockResolvedValue({
+        status: 'unavailable',
+        capturedAt: new Date().toISOString(),
+    }),
+    evaluateGeofence: vi.fn().mockReturnValue({
+        verdict: 'inside',
+        distanceFeet: 15,
+        accuracyFeet: 33,
+        radiusFeet: 500,
+        effectiveDistanceFeet: 0,
+        reading: { status: 'unavailable', capturedAt: new Date().toISOString() },
+    }),
+}));
+
+vi.mock('@/lib/offline/time-clock-db', () => ({
+    cacheTimeClockContext: vi.fn().mockResolvedValue(undefined),
+    getCachedTimeClockContext: vi.fn().mockResolvedValue(null),
+    savePendingPunchEvent: vi.fn().mockResolvedValue(undefined),
+    listPendingPunchEvents: vi.fn().mockResolvedValue([]),
+    removePendingPunchEvent: vi.fn().mockResolvedValue(undefined),
+    compressImageToBlob: vi.fn().mockResolvedValue(new Blob(['test'], { type: 'image/jpeg' })),
+}));
+
 vi.mock('@/lib/supabase/client', () => ({
     createClient: vi.fn(() => ({
         storage: {
@@ -882,7 +906,9 @@ describe('TimeClockClient', () => {
         const clickSpy = vi.spyOn(fileInput, 'click').mockImplementation(() => {});
 
         fireEvent.click(confirmBtn);
-        expect(clickSpy).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+            expect(clickSpy).toHaveBeenCalledTimes(1);
+        });
 
         const file = new File(['photo'], 'clockout.jpg', { type: 'image/jpeg' });
         fireEvent.change(fileInput, { target: { files: [file] } });
