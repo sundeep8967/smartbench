@@ -192,7 +192,7 @@ export function CheckoutStep2Insurance({
                         }) || null;
 
                         // Automobile Liability field mapping
-                        const autoCarrier = autoPolicy?.carrier_name || "Allstate Ins Group";
+                        const autoCarrier = autoPolicy?.carrier_name || "Not provided";
                         const autoPolicyNum = autoPolicy?.policy_number || "abc123";
                         const autoExpDate = formatDate(autoPolicy?.expiration_date, "10/29/2026");
                         const autoCsl = formatCurrency(autoPolicy?.auto_csl_limit, "$1,111,111");
@@ -204,12 +204,12 @@ export function CheckoutStep2Insurance({
                         const autoDocUrl = autoPolicy?.document_url || null;
 
                         // Workers Compensation field mapping
-                        const wcCarrier = wcPolicy?.carrier_name || "Travelers / State Statutory Fund";
-                        const wcPolicyNum = wcPolicy?.policy_number || "wc-78910";
-                        const wcExpDate = formatDate(wcPolicy?.expiration_date, "10/29/2026");
+                        const wcCarrier = wcPolicy?.carrier_name || "Not provided";
+                        const wcPolicyNum = wcPolicy?.policy_number || "Not provided";
+                        const wcExpDate = formatDate(wcPolicy?.expiration_date, "—");
                         const wcAee = wcPolicy?.aee_coverage_type || "Blanket";
                         const wcPart1 = wcPolicy?.wc_part1_type || "Statutory Limits";
-                        const wcPart2 = formatCurrency(wcPolicy?.wc_part2_employer_liability_limit, "$1,000,000");
+                        const wcPart2 = formatCurrency(wcPolicy?.wc_part2_employer_liability_limit, "—");
                         const wcPart3 = Array.isArray(wcPolicy?.wc_specific_states) && wcPolicy.wc_specific_states.length 
                             ? wcPolicy.wc_specific_states.join(', ') 
                             : (wcPolicy?.wc_part3_other_states || "MN, WI (All Secondment States)");
@@ -217,12 +217,12 @@ export function CheckoutStep2Insurance({
                         const wcDocUrl = wcPolicy?.document_url || null;
 
                         // General Liability field mapping
-                        const glCarrier = glPolicy?.carrier_name || "The Hartford";
-                        const glPolicyNum = glPolicy?.policy_number || "gl-54321";
-                        const glExpDate = formatDate(glPolicy?.expiration_date, "10/29/2026");
+                        const glCarrier = glPolicy?.carrier_name || "Not provided";
+                        const glPolicyNum = glPolicy?.policy_number || "Not provided";
+                        const glExpDate = formatDate(glPolicy?.expiration_date, "—");
                         const glAddtlIns = glPolicy?.additional_insured_type || "Blanket";
-                        const glPerOcc = formatCurrency(glPolicy?.per_occurrence_limit, "$1,000,000");
-                        const glGenAgg = formatCurrency(glPolicy?.general_aggregate_limit, "$2,000,000");
+                        const glPerOcc = formatCurrency(glPolicy?.per_occurrence_limit, "—");
+                        const glGenAgg = formatCurrency(glPolicy?.general_aggregate_limit, "—");
                         const glSubroWaiver = glPolicy?.blanket_waiver_of_subrogation !== false ? "Yes" : "No";
                         const glDocUrl = glPolicy?.document_url || null;
 
