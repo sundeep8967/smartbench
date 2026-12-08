@@ -780,15 +780,19 @@ export function BookingApprovalModal({
                                                     AUTOMOBILE LIABILITY
                                                 </h4>
                                             </div>
-                                            <a
-                                                href={autoPolicy?.document_url || "/sample-coi.pdf"}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                            >
-                                                <FileText size={15} className="text-blue-800" />
-                                                <span>View PDF</span>
-                                            </a>
+                                            {autoPolicy?.document_url ? (
+                                                <a
+                                                    href={autoPolicy.document_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                >
+                                                    <FileText size={15} className="text-blue-800" />
+                                                    <span>View PDF</span>
+                                                </a>
+                                            ) : (
+                                                <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                            )}
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -837,15 +841,19 @@ export function BookingApprovalModal({
                                                     WORKERS COMPENSATION
                                                 </h4>
                                             </div>
-                                            <a
-                                                href={wcPolicy?.document_url || "/sample-coi.pdf"}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                            >
-                                                <FileText size={15} className="text-blue-800" />
-                                                <span>View PDF</span>
-                                            </a>
+                                            {wcPolicy?.document_url ? (
+                                                <a
+                                                    href={wcPolicy.document_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                >
+                                                    <FileText size={15} className="text-blue-800" />
+                                                    <span>View PDF</span>
+                                                </a>
+                                            ) : (
+                                                <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                            )}
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">
@@ -898,15 +906,19 @@ export function BookingApprovalModal({
                                                     GENERAL LIABILITY
                                                 </h4>
                                             </div>
-                                            <a
-                                                href={glPolicy?.document_url || "/sample-coi.pdf"}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
-                                            >
-                                                <FileText size={15} className="text-blue-800" />
-                                                <span>View PDF</span>
-                                            </a>
+                                            {glPolicy?.document_url ? (
+                                                <a
+                                                    href={glPolicy.document_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-900 hover:text-blue-700 hover:underline"
+                                                >
+                                                    <FileText size={15} className="text-blue-800" />
+                                                    <span>View PDF</span>
+                                                </a>
+                                            ) : (
+                                                <span className="text-xs text-gray-400 italic">No PDF uploaded</span>
+                                            )}
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-xs">

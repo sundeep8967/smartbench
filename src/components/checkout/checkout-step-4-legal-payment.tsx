@@ -183,15 +183,33 @@ export function CheckoutStep4LegalPayment({
                                         <h4 className="text-xs font-extrabold text-gray-900">
                                             SWO #{swoNum}: {fullName} <span className="font-normal text-gray-500">| Lender: {lenderName}</span>
                                         </h4>
-                                        <a
-                                            href="/sample-swo.pdf"
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 text-primary hover:underline font-semibold text-[11px] shrink-0"
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>SWO #${swoNum} — ${fullName}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:40px auto;padding:24px;color:#111;line-height:1.6}h1{font-size:18px;margin-bottom:4px}p.meta{color:#555;font-size:13px;margin-bottom:20px}blockquote{border-left:3px solid #1e3a8a;padding-left:14px;font-family:monospace;font-size:12px;color:#333}</style>
+</head>
+<body>
+<h1>Secondment Work Order (SWO #${swoNum})</h1>
+<p class="meta">Worker: <strong>${fullName}</strong> &nbsp;|&nbsp; Lender: <strong>${lenderName}</strong> &nbsp;|&nbsp; Project: <strong>${projectName}</strong><br/>Schedule: ${scheduleSpan}</p>
+<blockquote>"This Secondment Addendum is executed pursuant to Minn. Stat. § 176.061 and the Minnesota Loaned Servant Doctrine. ${lenderName} ('Lending Employer') agrees to assign ${fullName} ('Seconded Employee') to the Borrowing Employer for ${projectName} (${scheduleSpan}). Borrowing Employer exercises operational direction and on-site safety supervision over the day-to-day tasks while Lending Employer maintains payroll, statutory workers' compensation, and W-2 employer status. Parties mutually waive non-contractual indemnity claims in accordance with the SmartBench Master Secondment Framework."</blockquote>
+</body>
+</html>`;
+                                                const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                                                const url = URL.createObjectURL(blob);
+                                                const a = document.createElement('a');
+                                                a.href = url;
+                                                a.download = `SWO-${swoNum}.html`;
+                                                a.click();
+                                                URL.revokeObjectURL(url);
+                                            }}
+                                            className="inline-flex items-center gap-1 text-primary hover:underline font-semibold text-[11px] shrink-0 cursor-pointer"
                                         >
-                                            <span>Download PDF</span>
+                                            <span>Download SWO</span>
                                             <ExternalLink size={12} />
-                                        </a>
+                                        </button>
                                     </div>
 
                                     {/* Statutory Secondment Text in Monospace / Italic Box */}
