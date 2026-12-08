@@ -47,6 +47,7 @@ export async function createProjectAction(formData: any) {
             timezone,
             daily_start_time: formData.daily_start_time,
             meeting_instructions: formData.meeting_instructions,
+            geofence_radius_feet: Math.min(5280, Math.max(100, Number(formData.geofence_radius_feet) || 500)),
         })
         .select()
         .single();
@@ -148,6 +149,7 @@ export async function updateProjectAction(projectId: string, formData: any) {
             timezone,
             daily_start_time: formData.daily_start_time,
             meeting_instructions: formData.meeting_instructions,
+            geofence_radius_feet: Math.min(5280, Math.max(100, Number(formData.geofence_radius_feet) || 500)),
         })
         .eq('id', projectId)
         .eq('company_id', member.company_id)
