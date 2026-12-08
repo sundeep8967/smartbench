@@ -1691,7 +1691,7 @@ export default function TimeClockClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isCheckedInOnSite, isShiftMoreThanOneHourAway, isShiftWithinOneHour, isShiftExpired, optimisticActiveShift, initialActiveShift, todayTimeEntry, justClockedOut, completedShiftFallback, isShiftCompletedToday, recentShifts, earlyStartRequested, activeBooking?.id]);
 
-    const handleClockInClick = async () => {
+    const handleClockInClick = async (isRetry = false) => {
         if (!effectiveProjectId) {
             toast({
                 title: "No Active Booking",
@@ -1703,7 +1703,7 @@ export default function TimeClockClient({
         tapCapturedAtRef.current = new Date().toISOString();
         setPhotoCaptureMode("clock_in");
         setGpsStatus("capturing");
-        const gpsReading = await captureFreshGps();
+        const gpsReading = await captureFreshGps(isRetry ? 20000 : 8000);
         setGpsStatus(gpsReading.lat != null ? "captured" : "denied");
         const projAny = activeBooking?.project as any;
         const radiusFeet = projAny?.geofence_radius_feet ?? 500;
@@ -2788,7 +2788,7 @@ export default function TimeClockClient({
                                     <div className="flex flex-col sm:flex-row items-center gap-3">
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95 bg-emerald-600 hover:bg-emerald-700 text-white"
-                                            onClick={handleClockInClick}
+                                            onClick={() => handleClockInClick()}
                                             disabled={uploadingPhoto || activeBooking.insurance_status === 'Pending_Verification'}
                                         >
                                             {uploadingPhoto ? (
@@ -2889,7 +2889,7 @@ export default function TimeClockClient({
                                     <div className="flex flex-col sm:flex-row items-center gap-3">
                                         <Button
                                             className="h-14 px-8 text-base font-medium shadow-sm transition-all active:scale-95"
-                                            onClick={handleClockInClick}
+                                            onClick={() => handleClockInClick()}
                                             disabled={uploadingPhoto || (activeBooking as any).company_signed === false || activeBooking.worker_signed === false || activeBooking.insurance_status === 'Pending_Verification' || isShiftMoreThanOneHourAway || isShiftExpired}
                                         >
                                             {uploadingPhoto ? (
@@ -3051,7 +3051,7 @@ export default function TimeClockClient({
                         <Button
                             onClick={() => {
                                 setGeofenceBlockedInfo(null);
-                                handleClockInClick();
+                                handleClockInClick(true);
                             }}
                         >
                             Retry GPS
