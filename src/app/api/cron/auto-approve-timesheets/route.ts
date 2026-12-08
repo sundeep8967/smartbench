@@ -1,49 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { sweepExpiredTimesheets } from "@/lib/services/timesheet-auto-approve";
+import { createAdminClient } from "@/lib/supabase/server";
 
-export const dynamic = 'force-dynamic';
-
-/**
- * CRON JOB: Runs daily at 4:00 AM UTC.
- * Auto-approves time entries where auto_approval_at <= NOW() and status is still Pending/Pending_Verification.
- * Per PRD Story 5.9: Funds move exactly 4 hours after clock-out if no dispute filed.
- */
-export async function GET(request: NextRequest) {
-    // Authenticate the Cron request
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.VERCEL_CRON_SECRET;
-
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+export async function GET(req: NextRequest) {
+    const authHeader = req.headers.get("authorization");
+    if (!process.env.VERCEL_CRON_SECRET || authHeader !== `Bearer ${process.env.VERCEL_CRON_SECRET}`) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabaseAdmin = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
-
     try {
-        // 1. Sweep and auto-approve expired timesheets (§5.9)
-        const results = await sweepExpiredTimesheets(supabaseAdmin);
-        const approved = results.filter(r => r.status === "auto_approved").length;
-        const payoutsFailed = results.filter(r => r.status === "auto_approved_payout_failed").length;
+        const admin = await createAdminClient();
+        const nowIso = new Date().toISOString();
 
-        // 2. Auto-settle uncontested 4-hour contest windows where contest_deadline_at <= NOW() (§10.1 & §14)
-        const { sweepExpiredContests } = await import('@/lib/services/contest-auto-settle');
-        const settledContests = await sweepExpiredContests(supabaseAdmin);
+        const { data: dueEntries, error: fetchErr } = await (admin as any)
+            .from("time_entries")
+            .select("id, current_version_id")
+            .eq("status", "Pending_Verification")
+            .not("auto_approval_at", "is", null)
+            .lte("auto_approval_at", nowIso);
 
-        return NextResponse.json({
-            success: true,
-            checked: results.length,
-            approved,
-            payoutsFailed,
-            contestsSettled: settledContests.length,
-            results,
-        });
+        if (fetchErr) {
+            return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+        }
 
+        let autoApproved = 0;
+        for (const entry of dueEntries || []) {
+            if (!entry.current_version_id) continue;
+
+            // Ensure we only auto-approve the current active version (never superseded/paused)
+            const { data: version } = await (admin as any)
+                .from("timesheet_versions")
+                .select("id, status")
+                .eq("id", entry.current_version_id)
+                .single();
+
+            if (!version || version.status !== "pending") continue;
+
+            const { error: verErr } = await (admin as any)
+                .from("timesheet_versions")
+                .update({ status: "approved", reviewed_at: nowIso })
+                .eq("id", version.id);
+
+            if (verErr) continue;
+
+            const { error: entryErr } = await (admin as any)
+                .from("time_entries")
+                .update({ status: "Verified", verified_at: nowIso, auto_approval_at: null })
+                .eq("id", entry.id)
+                .eq("current_version_id", version.id);
+
+            if (!entryErr) autoApproved++;
+        }
+
+        return NextResponse.json({ success: true, auto_approved: autoApproved });
     } catch (err: any) {
-        console.error('Auto-approval cron error:', err);
-        return NextResponse.json({ error: err.message }, { status: 500 });
+        return NextResponse.json({ error: err.message || "Internal error" }, { status: 500 });
     }
 }
